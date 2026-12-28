@@ -4,80 +4,84 @@
 import SwiftUI
 import ThunderIDSwiftUI
 
-// MARK: - App Screen Enum
-
-private enum AppScreen {
-    case home, profile, token
-}
-
 // MARK: - HomeView
 
-struct HomeView: View {
-    @EnvironmentObject private var state: ThunderIDState
-    @Environment(\.colorScheme) private var colorScheme
+private enum AppScreen: CaseIterable {
+    case home, token, account
 
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .token: return "Token debug"
+        case .account: return "Account"
+        }
+    }
+}
+
+struct HomeView: View {
     @State private var screen: AppScreen = .home
 
-    private var isDark: Bool { colorScheme == .dark }
-    private var bgColor: Color { isDark ? Color(hex: "080f1c") : Color(hex: "F7F9FC") }
-    private var textColor: Color { isDark ? Color(hex: "E0EAFF") : Color(hex: "05213F") }
-    private var mutedColor: Color { isDark ? Color(hex: "E0EAFF").opacity(0.48) : Color(hex: "5A7085") }
-    private var borderColor: Color { isDark ? Color.white.opacity(0.09) : Color(hex: "DDE3EC") }
-    private var cardColor: Color { isDark ? Color(hex: "111c2e") : Color(hex: "ffffff") }
-    private var primaryBlue: Color { Color(hex: "3688FF") }
-    private var successGreen: Color { Color(hex: "2fbd6b") }
-    private var errorRed: Color { Color(hex: "d95757") }
-
     var body: some View {
-        NavigationStack {
-            ZStack {
-                bgColor.ignoresSafeArea()
-                switch screen {
-                case .home:
-                    HomeScreen(
-                        isDark: isDark,
-                        bgColor: bgColor,
-                        textColor: textColor,
-                        mutedColor: mutedColor,
-                        borderColor: borderColor,
-                        cardColor: cardColor,
-                        primaryBlue: primaryBlue,
-                        successGreen: successGreen,
-                        onProfile: { screen = .profile },
-                        onToken: { screen = .token }
-                    )
-                case .profile:
-                    ProfileScreen(
-                        isDark: isDark,
-                        bgColor: bgColor,
-                        textColor: textColor,
-                        mutedColor: mutedColor,
-                        borderColor: borderColor,
-                        cardColor: cardColor,
-                        primaryBlue: primaryBlue
-                    ) {
-                        screen = .home
+        VStack(spacing: 0) {
+            AppHeader(title: "Quickstart") {
+                HStack(spacing: 4) {
+                    if screen != .account {
+                        ThemeToggle()
                     }
-                case .token:
-                    TokenScreen(
-                        isDark: isDark,
-                        bgColor: bgColor,
-                        textColor: textColor,
-                        mutedColor: mutedColor,
-                        borderColor: borderColor,
-                        cardColor: cardColor,
-                        primaryBlue: primaryBlue,
-                        successGreen: successGreen,
-                        errorRed: errorRed
-                    ) {
-                        screen = .home
-                    }
+                    UserAvatar(size: 32)
+                        .accessibilityHidden(true)
                 }
             }
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #endif
+            Group {
+                switch screen {
+                case .home:
+                    HomeScreen { screen = .account }
+                case .token:
+                    TokenScreen()
+                case .account:
+                    ProfileScreen()
+                }
+            }
+            .frame(maxHeight: .infinity)
+            TabBar(selection: $screen)
         }
+    }
+}
+
+private struct TabBar: View {
+    @Binding var selection: AppScreen
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AppScreen.allCases, id: \.self) { screen in
+                let isSelected = screen == selection
+                Button {
+                    selection = screen
+                } label: {
+                    Text(screen.title)
+                        .textStyle(14, isSelected ? .semibold : .medium)
+                        .foregroundColor(isSelected ? colorScheme.ink : colorScheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(isSelected ? colorScheme.ink : .clear)
+                                .frame(height: 2)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(screen.title) }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .overlay(alignment: .top) { Rule() }
+        .background(colorScheme.background.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Main")
     }
 }
 
@@ -94,39 +98,210 @@ func claimUnixSeconds(_ claim: Any?) -> TimeInterval? {
 // MARK: - Next Step Model
 
 private struct NextStep {
-    let number: String
     let title: String
-    let subtitle: String
+    let body: String
+    let cta: String
     let href: String
 }
 
 // MARK: - Home Screen
 
 private struct HomeScreen: View {
+    let onManageAccount: () -> Void
     @EnvironmentObject private var state: ThunderIDState
-    let isDark: Bool
-    let bgColor: Color
-    let textColor: Color
-    let mutedColor: Color
-    let borderColor: Color
-    let cardColor: Color
-    let primaryBlue: Color
-    let successGreen: Color
-    let onProfile: () -> Void
-    let onToken: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var greetingName: String {
-        if let given = state.user?["given_name"] as? String, !given.isEmpty {
-            return given
+    private let nextSteps = [
+        NextStep(
+            title: "Explore use cases",
+            body: "Auth flows for web, mobile, APIs and agents.",
+            cta: "Browse",
+            href: "https://thunderid.dev/docs/next/use-cases/overview/"
+        ),
+        NextStep(
+            title: "Learn about flows",
+            body: "Authorization code, PKCE, client credentials and device flows.",
+            cta: "Read guide",
+            href: "https://thunderid.dev/docs/next/guides/flows/what-are-flows/"
+        ),
+        NextStep(
+            title: "Style your experience",
+            body: "Login UI, branding and email templates.",
+            cta: "Design guide",
+            href: "https://thunderid.dev/docs/next/guides/design/overview/"
+        ),
+        NextStep(
+            title: "Explore SDK APIs",
+            body: "Views, state objects and configuration for iOS.",
+            cta: "Reference",
+            href: "https://thunderid.dev/docs/next/sdks/ios/overview/"
+        )
+    ]
+
+    var body: some View {
+        Page {
+            hero
+            stats
+            profile
+            whatsNext
+            SignOutButton()
+                .buttonStyle(.secondaryBlock)
         }
-        if let email = state.user?.email, let prefix = email.split(separator: "@").first, !prefix.isEmpty {
-            return String(prefix)
-        }
-        return "there"
     }
 
-    private var authTimeClaim: TimeInterval? { claimUnixSeconds(state.user?["auth_time"]) }
-    private var expClaim: TimeInterval? { claimUnixSeconds(state.user?["exp"]) }
+    // MARK: Sections
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(greeting)
+                .titleStyle(44)
+                .foregroundColor(colorScheme.ink)
+            if let signedInAs = state.user?.email ?? claim("username") {
+                Text(signedInAs)
+                    .monoStyle()
+                    .foregroundColor(colorScheme.muted)
+            }
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(colorScheme.positive)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+                Text("Session active")
+                    .textStyle(13, .medium)
+                    .foregroundColor(colorScheme.positive)
+            }
+        }
+    }
+
+    private var stats: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+
+        return TimelineView(.periodic(from: .now, by: 1)) { context in
+            let secondsLeft = claimUnixSeconds(state.user?["exp"]).map {
+                Int($0 - context.date.timeIntervalSince1970)
+            }
+            layout {
+                stat("Signed in at", value: signedInAt)
+                stat(
+                    "Expires in",
+                    value: secondsLeft.map(countdown) ?? "\u{2026}",
+                    color: secondsLeft.map { $0 < 300 } == true ? colorScheme.negative : colorScheme.ink
+                )
+            }
+        }
+    }
+
+    private func stat(_ label: String, value: String, color: Color? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Rule(strong: true)
+                .padding(.bottom, 10)
+            Text(label)
+                .textStyle(13, .medium)
+                .foregroundColor(colorScheme.muted)
+            Text(value)
+                .statStyle()
+                .foregroundColor(color ?? colorScheme.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var profile: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                SectionLabel("Profile")
+                Spacer()
+                Button(action: onManageAccount) {
+                    Text("Manage Account")
+                        .underline()
+                        .textStyle(14)
+                        .foregroundColor(colorScheme.link)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Rule(strong: true)
+            if let fullName {
+                DetailRow(label: "Name", value: fullName)
+                Rule()
+            }
+            DetailRow(label: "Organisation", value: organisationName)
+            Rule()
+            if let isVerified = state.user?["email_verified"] as? Bool {
+                DetailRow(
+                    label: "Email verified",
+                    value: isVerified ? "Yes" : "No",
+                    valueColor: isVerified ? colorScheme.positive : nil
+                )
+                Rule()
+            }
+        }
+    }
+
+    private var whatsNext: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionLabel("What\u{2019}s next")
+                .padding(.bottom, 12)
+            ForEach(Array(nextSteps.enumerated()), id: \.offset) { index, step in
+                Rule(strong: index == 0)
+                nextStepRow(step)
+            }
+            Rule()
+        }
+    }
+
+    @ViewBuilder
+    private func nextStepRow(_ step: NextStep) -> some View {
+        if let url = URL(string: step.href) {
+            Link(destination: url) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(step.title)
+                            .textStyle(15, .semibold)
+                            .foregroundColor(colorScheme.ink)
+                        Text(step.body)
+                            .textStyle(15)
+                            .foregroundColor(colorScheme.muted)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Text(step.cta)
+                            .underline()
+                            .textStyle(14)
+                            .foregroundColor(colorScheme.link)
+                            .fixedSize()
+                    }
+                }
+                .padding(.vertical, 16)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("\(step.cta): \(step.title)")
+        }
+    }
+
+    // MARK: Values
+
+    private func claim(_ name: String) -> String? {
+        guard let value = state.user?[name] as? String, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let timeOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"
+        let emailName = state.user?.email?.split(separator: "@").first.map(String.init)
+        return "Good \(timeOfDay), \(claim("given_name") ?? emailName ?? "there")."
+    }
+
+    private var fullName: String? {
+        let parts = [claim("given_name"), claim("family_name")].compactMap { $0 }
+        return parts.isEmpty ? claim("displayName") ?? claim("username") : parts.joined(separator: " ")
+    }
 
     private var organisationName: String {
         guard let handle = (try? state.client.getConfiguration())?.organizationHandle, !handle.isEmpty else {
@@ -135,277 +310,16 @@ private struct HomeScreen: View {
         return handle
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let timeOfDay: String
-        if hour < 12 {
-            timeOfDay = "morning"
-        } else if hour < 17 {
-            timeOfDay = "afternoon"
-        } else {
-            timeOfDay = "evening"
+    private var signedInAt: String {
+        guard let time = claimUnixSeconds(state.user?["auth_time"]) ?? claimUnixSeconds(state.user?["iat"]) else {
+            return "\u{2026}"
         }
-        return "Good \(timeOfDay), \(greetingName)."
+        return Date(timeIntervalSince1970: time).formatted(date: .omitted, time: .shortened)
     }
 
-    private var currentDateString: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE, MMMM d"
-        return formatter.string(from: Date()).uppercased()
-    }
-
-    private let nextSteps: [NextStep] = [
-        NextStep(
-            number: "01",
-            title: "Explore use cases",
-            subtitle: "See what you can build — auth flows for web, mobile, APIs, and agents.",
-            href: "https://thunderid.dev/docs/next/use-cases/overview/"
-        ),
-        NextStep(
-            number: "02",
-            title: "Learn about flows",
-            subtitle: "Understand how authorization code, PKCE, client credentials, and device flows work.",
-            href: "https://thunderid.dev/docs/next/guides/flows/what-are-flows/"
-        ),
-        NextStep(
-            number: "03",
-            title: "Style your experience",
-            subtitle: "Customize the login UI, branding, and email templates to match your product.",
-            href: "https://thunderid.dev/docs/next/guides/design/overview/"
-        ),
-        NextStep(
-            number: "04",
-            title: "Explore SDK APIs",
-            subtitle: "Full iOS SDK reference — views, state objects, and configuration options.",
-            href: "https://thunderid.dev/docs/next/sdks/ios/overview/"
-        )
-    ]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Hero: avatar + (date/session row, greeting row)
-                heroSection
-                    .padding(.horizontal, 24)
-                    .padding(.top, 24)
-
-                // Stats row
-                statsRow
-                    .padding(.horizontal, 20)
-                    .padding(.top, 20)
-
-                // What's next section
-                sectionHeader("WHAT'S NEXT")
-                    .padding(.horizontal, 24)
-                    .padding(.top, 28)
-
-                stepsCard
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-
-                // User actions
-                sectionHeader("ACCOUNT")
-                    .padding(.horizontal, 24)
-                    .padding(.top, 28)
-
-                actionsCard
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 40)
-            }
-        }
-        .background(bgColor)
-    }
-
-    private var heroSection: some View {
-        HStack(alignment: .center, spacing: 14) {
-            UserAvatar(size: 48)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(currentDateString)
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(1.2)
-                        .foregroundColor(mutedColor)
-                    Circle()
-                        .fill(mutedColor.opacity(0.4))
-                        .frame(width: 3, height: 3)
-                    Circle()
-                        .fill(successGreen)
-                        .frame(width: 6, height: 6)
-                    Text("Session active")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(successGreen)
-                }
-                Text(greeting)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(textColor)
-            }
-        }
-    }
-
-    private var statsRow: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: 0) {
-                statItem(value: signedInAtText, label: "Signed in at")
-                Divider()
-                    .frame(width: 1, height: 36)
-                    .background(borderColor)
-                statItem(value: sessionExpiresInText(now: context.date), label: "Session expires in")
-                Divider()
-                    .frame(width: 1, height: 36)
-                    .background(borderColor)
-                statItem(value: organisationName, label: "Organisation")
-            }
-            .padding(.vertical, 16)
-        }
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
-    }
-
-    private var signedInAtText: String {
-        guard let authTime = authTimeClaim else { return "—" }
-        let formatter = DateFormatter()
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return formatter.string(from: Date(timeIntervalSince1970: authTime))
-    }
-
-    private func sessionExpiresInText(now: Date) -> String {
-        guard let exp = expClaim else { return "—" }
-        let secondsLeft = Int(exp - now.timeIntervalSince1970)
+    private func countdown(_ secondsLeft: Int) -> String {
         if secondsLeft <= 0 { return "Expired" }
-        if secondsLeft < 3600 {
-            return "\(secondsLeft / 60)m \(secondsLeft % 60)s"
-        }
+        if secondsLeft < 3600 { return "\(secondsLeft / 60)m \(secondsLeft % 60)s" }
         return "\(secondsLeft / 3600)h \((secondsLeft % 3600) / 60)m"
     }
-
-    private func statItem(value: String, label: String) -> some View {
-        VStack(spacing: 3) {
-            Text(value)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundColor(textColor)
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundColor(mutedColor)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold))
-            .tracking(1.2)
-            .foregroundColor(mutedColor)
-    }
-
-    @Environment(\.openURL) private var openURL
-
-    private var stepsCard: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(nextSteps.enumerated()), id: \.offset) { index, step in
-                if index > 0 {
-                    Divider()
-                        .background(borderColor)
-                        .padding(.leading, 16)
-                }
-                Button {
-                    guard let url = URL(string: step.href) else { return }
-                    openURL(url)
-                } label: {
-                    HStack(spacing: 14) {
-                        Text(step.number)
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            .foregroundColor(primaryBlue)
-                            .frame(width: 28)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(step.title)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(textColor)
-                            Text(step.subtitle)
-                                .font(.system(size: 12))
-                                .foregroundColor(mutedColor)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(mutedColor)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
-    }
-
-    private var actionsCard: some View {
-        VStack(spacing: 0) {
-            // Manage Account
-            Button(action: onProfile) {
-                actionRow(icon: "person.circle", label: "Manage Account", color: textColor)
-            }
-
-            Divider()
-                .background(borderColor)
-                .padding(.leading, 52)
-
-            // Token debug
-            Button(action: onToken) {
-                actionRow(icon: "key.horizontal", label: "Token debug", color: textColor)
-            }
-
-            Divider()
-                .background(borderColor)
-                .padding(.leading, 52)
-
-            // Sign out
-            signOutRow
-        }
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
-    }
-
-    private func actionRow(icon: String, label: String, color: Color) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 18))
-                .foregroundColor(color)
-                .frame(width: 24)
-            Text(label)
-                .font(.system(size: 15))
-                .foregroundColor(color)
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(mutedColor)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-    }
-
-    private var signOutRow: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "rectangle.portrait.and.arrow.right")
-                .font(.system(size: 18))
-                .foregroundColor(Color(hex: "d95757"))
-                .frame(width: 24)
-            SignOutButton()
-                .tint(Color(hex: "d95757"))
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-    }
 }
-
-// Color(hex:) is defined in SignInView.swift and shared across the module.

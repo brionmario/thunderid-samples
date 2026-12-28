@@ -16,7 +16,7 @@ let package = Package(
     name: "Quickstart",
     platforms: [.iOS(.v16), .macOS(.v13)],
     dependencies: [
-        .package(url: "https://github.com/thunder-id/ios-sdks", from: "1.4.0")
+        .package(url: "https://github.com/thunder-id/ios-sdks", from: "1.23.0")
     ],
     targets: [appTarget]
 )

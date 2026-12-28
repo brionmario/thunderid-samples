@@ -1,125 +1,74 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useThunderID } from '@thunderid/vue'
-
-const dark = useState('dark', () => false)
 const { getAccessToken } = useThunderID()
 
-function decodeJwtPart(part) {
-  try {
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=')
-    return JSON.parse(atob(padded))
-  } catch {
-    return null
-  }
-}
-
+const now = useNow()
 const rawToken = ref(null)
-const copied = ref(false)
-const now = ref(Math.floor(Date.now() / 1000))
-let tickerId = null
 
-const tokenParts = computed(() => rawToken.value ? rawToken.value.split('.') : [])
-const jwtHeader = computed(() => tokenParts.value[0] ? decodeJwtPart(tokenParts.value[0]) : null)
-const jwtPayload = computed(() => tokenParts.value[1] ? decodeJwtPart(tokenParts.value[1]) : null)
+const parts = computed(() => rawToken.value ? rawToken.value.split('.') : [])
+const isJwt = computed(() => parts.value.length === 3)
+const jwtHeader = computed(() => isJwt.value ? decodeJwtPart(parts.value[0]) : null)
+const jwtPayload = computed(() => isJwt.value ? decodeJwtPart(parts.value[1]) : null)
 
-const tokenExp = computed(() => jwtPayload.value?.exp)
-const expiresIn = computed(() => tokenExp.value ? tokenExp.value - now.value : null)
-const tokenExpired = computed(() => expiresIn.value !== null && expiresIn.value <= 0)
-const minsLeft = computed(() => expiresIn.value !== null ? Math.abs(Math.floor(expiresIn.value / 60)) : null)
+const secsLeft = computed(() => jwtPayload.value?.exp ? jwtPayload.value.exp - now.value : null)
 
-const issuer = computed(() => jwtPayload.value?.iss)
-const audience = computed(() => {
-  const aud = jwtPayload.value?.aud
-  return Array.isArray(aud) ? aud.join(', ') : aud
-})
-const scopes = computed(() => jwtPayload.value?.scope)
+const details = computed(() =>
+  [
+    { label: 'Issuer', value: jwtPayload.value?.iss },
+    { label: 'Audience', value: [jwtPayload.value?.aud].flat().join(', ') },
+    { label: 'Scopes', value: jwtPayload.value?.scope },
+  ].filter(({ value }) => value)
+)
 
 onMounted(() => {
-  getAccessToken().then(t => { rawToken.value = t }).catch(() => {})
-  tickerId = setInterval(() => { now.value = Math.floor(Date.now() / 1000) }, 1000)
+  getAccessToken().then((token) => { rawToken.value = token }).catch(() => {})
 })
-
-onUnmounted(() => {
-  if (tickerId) clearInterval(tickerId)
-})
-
-function handleCopy() {
-  if (rawToken.value && navigator.clipboard) {
-    navigator.clipboard.writeText(rawToken.value)
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 1500)
-  }
-}
 </script>
 
 <template>
-  <div :class="['app', { dark }]">
-    <AppNav />
-    <div class="home-shell">
-      <main class="token-main">
-        <div class="token-header">
-          <div>
-            <h1 class="token-title">Token debug</h1>
-            <p class="token-subtitle">Inspect your access token and decoded claims.</p>
-          </div>
-          <div
-            v-if="expiresIn !== null"
-            :class="['token-badge', tokenExpired ? 'token-badge--expired' : 'token-badge--valid']"
-          >
-            <span class="token-badge-dot" />
-            <span>{{ tokenExpired ? 'Expired' : `Valid · expires in ${minsLeft} min` }}</span>
-          </div>
+  <div class="view">
+    <SignedIn>
+      <main class="page">
+        <div class="page-heading">
+          <h1 class="title">Token debug</h1>
+          <p class="lead">The access token, its header, and every claim in its payload.</p>
+          <template v-if="secsLeft !== null">
+            <p v-if="secsLeft <= 0" class="bad">Expired</p>
+            <p v-else class="ok">Valid, expires in {{ Math.floor(secsLeft / 60) }} min</p>
+          </template>
         </div>
 
-        <div class="token-raw-section">
-          <div class="token-raw-label-row">
-            <span class="token-section-label">Access token</span>
-            <button v-if="rawToken" class="token-copy-btn" @click="handleCopy">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-              {{ copied ? 'Copied!' : 'Copy' }}
-            </button>
+        <section class="code-section">
+          <div class="code-header">
+            <h2 class="label">Access token</h2>
+            <CopyButton :value="rawToken" label="access token" />
           </div>
-          <code v-if="rawToken" class="token-raw">
-            <span class="token-part--header">{{ tokenParts[0] }}</span>
-            <span class="token-dot">.</span>
-            <span class="token-part--payload">{{ tokenParts[1] }}</span>
-            <span class="token-dot">.</span>
-            <span class="token-part--signature">{{ tokenParts[2] }}</span>
-          </code>
-          <code v-else class="token-raw token-raw--loading">Loading…</code>
+          <!-- On one line, so that no spaces end up inside the token. -->
+          <code v-if="isJwt" class="code token-raw"><span class="token-part--header">{{ parts[0] }}</span>.<span class="token-part--payload">{{ parts[1] }}</span>.<span class="token-part--signature">{{ parts[2] }}</span></code>
+          <code v-else class="code token-raw">{{ rawToken ?? 'Loading…' }}</code>
+          <p v-if="rawToken && !isJwt" class="muted">This access token is opaque, so it has no claims to decode.</p>
+        </section>
+
+        <div v-if="!rawToken || isJwt" class="columns">
+          <section class="column code-section">
+            <h2 class="label">JWT header</h2>
+            <JsonBlock :value="jwtHeader" />
+          </section>
+          <section class="column column--narrow code-section">
+            <h2 class="label">JWT payload</h2>
+            <JsonBlock :value="jwtPayload" />
+          </section>
         </div>
 
-        <div class="token-decoded-grid">
-          <div class="token-code-box">
-            <div class="token-code-box-header token-code-box-header--header">JWT Header</div>
-            <pre class="token-code-pre">{{ jwtHeader ? JSON.stringify(jwtHeader, null, 2) : '…' }}</pre>
+        <dl v-if="details.length > 0" class="rows">
+          <div v-for="{ label, value } in details" :key="label" class="row">
+            <dt class="row-term">{{ label }}</dt>
+            <dd class="row-body mono">{{ value }}</dd>
           </div>
-          <div class="token-code-box">
-            <div class="token-code-box-header token-code-box-header--payload">JWT Payload</div>
-            <pre class="token-code-pre">{{ jwtPayload ? JSON.stringify(jwtPayload, null, 2) : '…' }}</pre>
-          </div>
-        </div>
-
-        <div v-if="issuer || audience || scopes" class="token-meta-row">
-          <div v-if="issuer" class="token-meta-item">
-            <div class="token-meta-label">Issuer</div>
-            <div class="token-meta-value">{{ issuer }}</div>
-          </div>
-          <div v-if="audience" class="token-meta-item">
-            <div class="token-meta-label">Audience</div>
-            <div class="token-meta-value">{{ audience }}</div>
-          </div>
-          <div v-if="scopes" class="token-meta-item">
-            <div class="token-meta-label">Scopes</div>
-            <div class="token-meta-value">{{ scopes }}</div>
-          </div>
-        </div>
+        </dl>
       </main>
-    </div>
+    </SignedIn>
+    <SignedOut>
+      <SignInPrompt />
+    </SignedOut>
   </div>
 </template>

@@ -4,127 +4,41 @@
 import SwiftUI
 import ThunderIDSwiftUI
 
-// MARK: - Token Parts
-
-private struct TokenParts {
-    let header: String
-    let payload: String
-    let signature: String
-}
-
 // MARK: - Token Screen
 
 struct TokenScreen: View {
     @EnvironmentObject private var state: ThunderIDState
-    let isDark: Bool
-    let bgColor: Color
-    let textColor: Color
-    let mutedColor: Color
-    let borderColor: Color
-    let cardColor: Color
-    let primaryBlue: Color
-    let successGreen: Color
-    let errorRed: Color
-    let onBack: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
-    @State private var accessToken: String = ""
+    @State private var accessToken = ""
     @State private var isLoadingToken = true
     @State private var tokenError: String?
-    @State private var copiedToken = false
-
-    private var tokenParts: TokenParts? {
-        guard !accessToken.isEmpty else { return nil }
-        let parts = accessToken.split(separator: ".").map(String.init)
-        guard parts.count == 3 else { return nil }
-        return TokenParts(header: parts[0], payload: parts[1], signature: parts[2])
-    }
-
-    private var decodedPayload: [String: Any] {
-        decodeJwtPayload(accessToken)
-    }
-
-    private var prettyPayload: String {
-        guard !decodedPayload.isEmpty else { return "{}" }
-        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys]
-        if let data = try? JSONSerialization.data(withJSONObject: decodedPayload, options: options),
-           let str = String(data: data, encoding: .utf8) {
-            return str
-        }
-        return "{}"
-    }
-
-    private var expiryInfo: (label: String, isExpired: Bool)? {
-        guard let exp = decodedPayload["exp"] as? Double else { return nil }
-        let expDate = Date(timeIntervalSince1970: exp)
-        let now = Date()
-        if expDate < now { return ("Expired", true) }
-        let minutes = Int(expDate.timeIntervalSince(now) / 60)
-        return ("\(minutes) min", false)
-    }
-
-    private var issuer: String {
-        (decodedPayload["iss"] as? String) ?? "—"
-    }
-
-    private var scopes: String {
-        if let scopeValue = decodedPayload["scope"] as? String { return scopeValue }
-        if let scopeList = decodedPayload["scp"] as? [String] { return scopeList.joined(separator: " ") }
-        return "—"
-    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Back nav
-                Button(action: onBack) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text("Home")
-                            .font(.system(size: 16))
-                    }
-                    .foregroundColor(primaryBlue)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
+        Page(spacing: 20) {
+            Text("Token debug")
+                .titleStyle(40)
+                .foregroundColor(colorScheme.ink)
 
-                Text("Token Debug")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(textColor)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
-
-                if isLoadingToken {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .tint(primaryBlue)
-                        Spacer()
-                    }
-                    .padding(.top, 48)
-                } else if let error = tokenError {
-                    Text("Error: \(error)")
-                        .font(.system(size: 14))
-                        .foregroundColor(errorRed)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 20)
+            if isLoadingToken {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            } else if let tokenError {
+                Text("Could not get the access token. \(tokenError)")
+                    .textStyle(15)
+                    .foregroundColor(colorScheme.negative)
+            } else {
+                tokenSection
+                if let payload = decodeJwtPayload(accessToken) {
+                    payloadSection(payload)
+                    detailRows(payload)
                 } else {
-                    tokenCard
-                        .padding(.horizontal, 20)
-                        .padding(.top, 20)
-
-                    payloadCard
-                        .padding(.horizontal, 20)
-                        .padding(.top, 16)
-
-                    metaCard
-                        .padding(.horizontal, 20)
-                        .padding(.top, 16)
-                        .padding(.bottom, 40)
+                    Text("This access token is opaque, so it has no claims to decode.")
+                        .textStyle(15)
+                        .foregroundColor(colorScheme.muted)
                 }
             }
         }
-        .background(bgColor)
         .task {
             await loadToken()
         }
@@ -141,139 +55,111 @@ struct TokenScreen: View {
         isLoadingToken = false
     }
 
-    private var tokenCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    // MARK: Sections
+
+    private var tokenSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Access token")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(textColor)
+                SectionLabel("Access token")
                 Spacer()
-                Button(action: copyToken) {
-                    HStack(spacing: 4) {
-                        Image(systemName: copiedToken ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 12))
-                        Text(copiedToken ? "Copied" : "Copy")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundColor(copiedToken ? successGreen : primaryBlue)
-                }
+                CopyButton(value: accessToken, label: "access token")
             }
-
-            if let parts = tokenParts {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        Text(parts.header)
-                            .foregroundColor(Color(hex: "ff7b72"))
-                        Text(".")
-                            .foregroundColor(Color.white.opacity(0.4))
-                        Text(parts.payload)
-                            .foregroundColor(Color(hex: "79c0ff"))
-                        Text(".")
-                            .foregroundColor(Color.white.opacity(0.4))
-                        Text(parts.signature)
-                            .foregroundColor(Color(hex: "3fb950"))
-                    }
-                    .font(.system(size: 11, design: .monospaced))
-                    .padding(12)
-                }
-                .background(Color(hex: "0b1120"))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
-        }
-        .padding(16)
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
-    }
-
-    private func copyToken() {
-        #if canImport(UIKit)
-        UIPasteboard.general.string = accessToken
-        #endif
-        copiedToken = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            copiedToken = false
+            // VoiceOver would read the whole token one character at a time.
+            CodeBlock(text: highlightedToken)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Access token, starts with \(String(accessToken.prefix(8)))")
         }
     }
 
-    private var payloadCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func payloadSection(_ payload: [String: Any]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("JWT Payload")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(textColor)
+                SectionLabel("JWT payload")
                 Spacer()
-                if let expiry = expiryInfo {
-                    Text(expiry.label)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(expiry.isExpired ? errorRed : successGreen)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background((expiry.isExpired ? errorRed : successGreen).opacity(0.12))
-                        .clipShape(Capsule())
-                }
+                expiryStatus(payload)
             }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(prettyPayload)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(isDark ? Color(hex: "E0EAFF") : Color(hex: "05213F"))
-                    .padding(12)
-                    .frame(minWidth: 0, alignment: .leading)
-            }
-            .background(isDark ? Color(hex: "0b1120") : Color(hex: "DDE3EC").opacity(0.5))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            CodeBlock(text: highlightedJson(payload))
         }
-        .padding(16)
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
     }
 
-    private var metaCard: some View {
-        VStack(spacing: 0) {
-            metaRow(label: "Issuer", value: issuer)
-            Divider()
-                .background(borderColor)
-                .padding(.leading, 16)
-            metaRow(label: "Scopes", value: scopes)
+    @ViewBuilder
+    private func expiryStatus(_ payload: [String: Any]) -> some View {
+        if let exp = claimUnixSeconds(payload["exp"]) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let secondsLeft = Int(exp - context.date.timeIntervalSince1970)
+                Text(secondsLeft > 0 ? "Valid, expires in \(secondsLeft / 60) min" : "Expired")
+                    .textStyle(13, .medium)
+                    .foregroundColor(secondsLeft > 0 ? colorScheme.positive : colorScheme.negative)
+            }
         }
-        .background(cardColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(borderColor, lineWidth: 1))
     }
 
-    private func metaRow(label: String, value: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(label)
-                .font(.system(size: 13))
-                .foregroundColor(mutedColor)
-                .frame(width: 60, alignment: .leading)
-            Text(value)
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundColor(textColor)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-            Spacer()
+    private func detailRows(_ payload: [String: Any]) -> some View {
+        let scopes = payload["scope"] as? String ?? (payload["scp"] as? [String])?.joined(separator: " ")
+        let audience = payload["aud"] as? String ?? (payload["aud"] as? [String])?.joined(separator: ", ")
+        let details = [
+            ("Issuer", payload["iss"] as? String),
+            ("Audience", audience),
+            ("Scopes", scopes)
+        ].compactMap { label, value in value.map { (label: label, value: $0) } }
+
+        return VStack(spacing: 0) {
+            ForEach(Array(details.enumerated()), id: \.offset) { index, detail in
+                Rule(strong: index == 0)
+                DetailRow(label: detail.label, value: detail.value, isMonospaced: true)
+            }
+            if !details.isEmpty {
+                Rule()
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+    }
+
+    // MARK: Highlighting
+
+    private var highlightedToken: AttributedString {
+        let parts = accessToken.split(separator: ".").map(String.init)
+        guard parts.count == 3 else { return AttributedString(accessToken) }
+
+        var result = AttributedString()
+        for (index, color) in [colorScheme.negative, colorScheme.link, colorScheme.positive].enumerated() {
+            if index > 0 { result += AttributedString(".") }
+            var part = AttributedString(parts[index])
+            part.foregroundColor = color
+            result += part
+        }
+        return result
+    }
+
+    private func highlightedJson(_ value: [String: Any]) -> AttributedString {
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: options),
+              let json = String(data: data, encoding: .utf8) else { return "{}" }
+
+        var result = AttributedString()
+        for line in json.split(separator: "\n") {
+            if !result.characters.isEmpty { result += AttributedString("\n") }
+            // JSONSerialization writes `"key" : value`.
+            guard line.drop(while: { $0 == " " }).first == "\"", let separator = line.range(of: "\" : ") else {
+                result += AttributedString(String(line))
+                continue
+            }
+            var key = AttributedString(line[..<separator.lowerBound] + "\"")
+            key.foregroundColor = colorScheme.link
+            result += key + AttributedString(": " + line[separator.upperBound...])
+        }
+        return result
     }
 }
 
 // MARK: - JWT Decode Helper
 
-private func decodeJwtPayload(_ token: String) -> [String: Any] {
+private func decodeJwtPayload(_ token: String) -> [String: Any]? {
     let parts = token.split(separator: ".").map(String.init)
-    guard parts.count == 3 else { return [:] }
+    guard parts.count == 3 else { return nil }
     var base64 = parts[1]
         .replacingOccurrences(of: "-", with: "+")
         .replacingOccurrences(of: "_", with: "/")
     while base64.count % 4 != 0 { base64 += "=" }
-    guard let data = Data(base64Encoded: base64),
-          let obj = try? JSONSerialization.jsonObject(with: data),
-          let dict = obj as? [String: Any] else {
-        return [:]
-    }
-    return dict
+    guard let data = Data(base64Encoded: base64) else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
 }

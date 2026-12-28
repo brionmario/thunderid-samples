@@ -4,22 +4,16 @@
 package dev.thunderid.quickstart
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.ui.graphics.Color
+import androidx.activity.enableEdgeToEdge
 import dev.thunderid.android.EncryptedStorageAdapter
 import dev.thunderid.android.ThunderIDConfig
 import dev.thunderid.android.api.auth.FederatedAuthSession
 import dev.thunderid.compose.ThunderIDProvider
-
-// Matches the ThunderID blue used throughout AuthScreen/HomeScreen — the SDK's form
-// fields and bottom sheet read `MaterialTheme.colorScheme.primary`, so leaving this at
-// Material3's baseline (or an unrelated placeholder brand color) makes them look
-// mismatched/pink against the rest of the sample.
-private val ThunderIDPrimary = Color(0xFF3688FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,21 +33,16 @@ class MainActivity : ComponentActivity() {
             allowInsecureConnections = BuildConfig.DEBUG,
         )
 
-        val colorScheme = lightColorScheme(
-            primary = ThunderIDPrimary,
-            secondary = Color(0xFF345F91),
-            surfaceVariant = Color(0xFFF2F2F2),
-            onSurfaceVariant = Color(0xFF49454F),
-            outlineVariant = Color(0x1F1D1B20),
-        )
-
         setContent {
-            MaterialTheme(colorScheme = colorScheme) {
-                ThunderIDProvider(config = config) {
-                    QuickstartApp(applicationId = BuildConfig.THUNDERID_APPLICATION_ID)
-                }
+            ThunderIDProvider(config = config) {
+                QuickstartApp(applicationId = BuildConfig.THUNDERID_APPLICATION_ID, onThemeChange = ::styleSystemBars)
             }
         }
+    }
+
+    private fun styleSystemBars(dark: Boolean) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onNewIntent(intent: Intent) {

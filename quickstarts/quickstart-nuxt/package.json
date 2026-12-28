@@ -15,12 +15,16 @@
     "nuxt": "^4.6.4",
     "vue": "^3.5.13"
   },
+  "devDependencies": {
+    "@thunderid/devtools": "latest"
+  },
   "overrides": {
     "dompurify": "3.5.1",
-    "node-forge": "^1.4.2",
+    "node-forge": "^1.6.0",
     "@nuxt/cli": "^4.0.3",
     "cross-spawn": "7.1.2",
     "tar": "8.1.4",
+    "vite": "8.3.7",
     "ws": "8.23.1"
   },
   "allowScripts": {

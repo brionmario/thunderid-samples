@@ -1,35 +1,39 @@
-import './style.css'
 import auth, { missingEnvVars } from './auth.js'
-import { renderSignedOutNav, renderSignedInNav, attachNavHandlers, attachSignedOutNavHandlers } from './components/nav.js'
+import { renderFooter } from './components/footer.js'
+import { renderSignedOutNav, renderSignedInNav, attachNavHandlers, attachThemeToggle } from './components/nav.js'
 import { mountAccountPage } from './pages/account.js'
-import { renderSignedOut, renderHome, renderConfigNeeded, startCountdown, attachSignedOutHandlers, attachConfigNeededHandlers } from './pages/home.js'
-import { renderTokenDebug, attachTokenHandlers } from './pages/token.js'
+import { renderConfigNeeded } from './pages/config.js'
+import { renderSignedOut, renderHome, startCountdown, attachSignedOutHandlers } from './pages/home.js'
+import { renderTokenDebug, startTokenStatus } from './pages/token.js'
 
-let isDark = false
-let currentPage = 'home'
+const app = document.getElementById('app')
+
 let user = null
 let idToken = null
 let rawToken = null
 let timer = null
 
 function navigateTo(page) {
-  if (timer) { clearInterval(timer); timer = null }
-  currentPage = page
-  renderSignedInPage()
+  clearInterval(timer)
+  timer = null
+  renderSignedInPage(page)
+  window.scrollTo(0, 0)
 }
 
-function renderSignedInPage() {
-  const app = document.getElementById('app')
-  if (!app) return
+function renderSignedInPage(currentPage) {
+  let content
+  if (currentPage === 'account') {
+    content = '<main class="page" id="account-root"></main>'
+  } else if (currentPage === 'token') {
+    content = renderTokenDebug({ rawToken })
+  } else {
+    content = renderHome({ user, idToken, rawToken })
+  }
+
+  app.innerHTML = renderSignedInNav({ user, currentPage }) + content + renderFooter()
+  attachNavHandlers({ navigateTo, auth })
 
   if (currentPage === 'account') {
-    app.innerHTML = renderSignedInNav({ user, isDark, currentPage }) + '<div id="account-root"></div>'
-    attachNavHandlers({
-      isDark: () => isDark,
-      setIsDark: (v) => { isDark = v },
-      navigateTo,
-      auth,
-    })
     mountAccountPage(document.getElementById('account-root'), {
       user,
       auth,
@@ -37,65 +41,33 @@ function renderSignedInPage() {
         user = updatedUser
       },
     })
-    return
-  }
-
-  let content
-  if (currentPage === 'token') {
-    content = renderTokenDebug({ rawToken })
+  } else if (currentPage === 'token') {
+    timer = startTokenStatus({ rawToken })
   } else {
-    content = renderHome({ user, idToken })
-  }
-
-  app.innerHTML = renderSignedInNav({ user, isDark, currentPage }) + content
-
-  attachNavHandlers({
-    isDark: () => isDark,
-    setIsDark: (v) => { isDark = v },
-    navigateTo,
-    auth,
-  })
-
-  if (currentPage === 'token') {
-    attachTokenHandlers({ rawToken })
-  } else if (currentPage === 'home') {
     timer = startCountdown({ idToken })
   }
 }
 
 async function renderApp() {
-  const app = document.getElementById('app')
-  if (!app) return
-
   if (missingEnvVars.length > 0) {
-    app.innerHTML = renderSignedOutNav({ isDark, hideSignIn: true }) + renderConfigNeeded(missingEnvVars)
-    attachSignedOutNavHandlers({ auth })
-    attachConfigNeededHandlers()
+    app.innerHTML = renderSignedOutNav() + renderConfigNeeded(missingEnvVars)
+    attachThemeToggle()
     return
   }
 
-  if (timer) { clearInterval(timer); timer = null }
-
   await auth.signIn({ callOnlyOnRedirect: true })
 
-  const signedIn = await auth.isSignedIn()
-
-  if (signedIn) {
+  if (await auth.isSignedIn()) {
     user = await auth.getUser()
     try { idToken = await auth.getDecodedIdToken() } catch { idToken = null }
     try { rawToken = await auth.getAccessToken() } catch { rawToken = null }
-    currentPage = 'home'
-    renderSignedInPage()
-  } else {
-    user = null
-    idToken = null
-    rawToken = null
-    currentPage = 'home'
-
-    app.innerHTML = renderSignedOutNav({ isDark }) + renderSignedOut()
-    attachSignedOutNavHandlers({ auth })
-    attachSignedOutHandlers({ auth })
+    renderSignedInPage('home')
+    return
   }
+
+  app.innerHTML = renderSignedOutNav() + renderSignedOut() + renderFooter()
+  attachThemeToggle()
+  attachSignedOutHandlers({ auth })
 }
 
 renderApp()

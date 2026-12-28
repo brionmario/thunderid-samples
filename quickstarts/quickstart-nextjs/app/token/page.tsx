@@ -1,143 +1,103 @@
 'use client'
+import { SignedIn, SignedOut } from '@thunderid/nextjs'
 import { useState, useEffect } from 'react'
 import { fetchAccessToken } from '../actions'
-import Nav from '../components/Nav'
+import CopyButton from '../components/CopyButton'
+import JsonBlock from '../components/JsonBlock'
+import SignedOutNotice from '../components/SignedOutNotice'
+import { parseJwt } from '../lib/jwt'
 
-function decodeJwtPart(part: string): Record<string, unknown> | null {
-  try {
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=')
-    return JSON.parse(atob(padded)) as Record<string, unknown>
-  } catch {
-    return null
-  }
-}
-
-function CopyIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="9" y="9" width="13" height="13" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  )
-}
-
-export default function TokenDebugPage() {
-  const [rawToken, setRawToken] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+function TokenStatus({ exp }: { exp: number }) {
   const [now, setNow] = useState(Math.floor(Date.now() / 1000))
-
-  useEffect(() => {
-    void fetchAccessToken().then((t) => { if (t) setRawToken(t) })
-  }, [])
 
   useEffect(() => {
     const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
     return () => clearInterval(id)
   }, [])
 
-  const parts = rawToken ? rawToken.split('.') : []
-  const jwtHeader = parts[0] ? decodeJwtPart(parts[0]) : null
-  const jwtPayload = parts[1] ? decodeJwtPart(parts[1]) : null
+  if (exp <= now) return <p className="bad">Expired</p>
+  return <p className="ok">Valid, expires in {Math.floor((exp - now) / 60)} min</p>
+}
 
-  const exp = jwtPayload?.exp as number | undefined
-  const expiresIn = exp ? exp - now : null
-  const expired = expiresIn !== null && expiresIn <= 0
-  const minsLeft = expiresIn !== null ? Math.abs(Math.floor(expiresIn / 60)) : null
+function TokenDebug() {
+  const [rawToken, setRawToken] = useState<string | null>(null)
 
-  const handleCopy = () => {
-    if (rawToken && navigator.clipboard) {
-      void navigator.clipboard.writeText(rawToken)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    }
-  }
+  useEffect(() => {
+    void fetchAccessToken().then((token) => { if (token) setRawToken(token) })
+  }, [])
 
-  const issuer = jwtPayload?.iss as string | undefined
-  const audience = Array.isArray(jwtPayload?.aud) ? (jwtPayload.aud as string[]).join(', ') : jwtPayload?.aud as string | undefined
-  const scopes = jwtPayload?.scope as string | undefined
+  const jwt = rawToken ? parseJwt(rawToken) : null
+  const exp = jwt?.payload?.exp as number | undefined
+
+  const details = [
+    { label: 'Issuer', value: jwt?.payload?.iss as string | undefined },
+    { label: 'Audience', value: [jwt?.payload?.aud].flat().join(', ') },
+    { label: 'Scopes', value: jwt?.payload?.scope as string | undefined },
+  ].filter(({ value }) => value)
 
   return (
-    <div className="app">
-      <Nav />
-      <main className="token-main">
-        <div className="token-header">
-          <div>
-            <h1 className="token-title">Token debug</h1>
-            <p className="token-subtitle">Inspect your access token and decoded claims.</p>
-          </div>
-          {expiresIn !== null && (
-            <div className={`token-badge ${expired ? 'token-badge--expired' : 'token-badge--valid'}`}>
-              <span className="token-badge-dot" />
-              <span>{expired ? 'Expired' : `Valid · expires in ${minsLeft} min`}</span>
-            </div>
+    <main className="page">
+      <div className="page-heading">
+        <h1 className="title">Token debug</h1>
+        <p className="lead">The access token, its header, and every claim in its payload.</p>
+        {exp && <TokenStatus exp={exp} />}
+      </div>
+
+      <section className="code-section">
+        <div className="code-header">
+          <h2 className="label">Access token</h2>
+          <CopyButton value={rawToken} label="access token" />
+        </div>
+        <code className="code token-raw">
+          {jwt ? (
+            <>
+              <span className="token-part--header">{jwt.parts[0]}</span>.
+              <span className="token-part--payload">{jwt.parts[1]}</span>.
+              <span className="token-part--signature">{jwt.parts[2]}</span>
+            </>
+          ) : (
+            rawToken ?? 'Loading…'
           )}
+        </code>
+        {rawToken && !jwt && <p className="muted">This access token is opaque, so it has no claims to decode.</p>}
+      </section>
+
+      {(!rawToken || jwt) && (
+        <div className="columns">
+          <section className="column code-section">
+            <h2 className="label">JWT header</h2>
+            <JsonBlock value={jwt?.header} />
+          </section>
+          <section className="column column--narrow code-section">
+            <h2 className="label">JWT payload</h2>
+            <JsonBlock value={jwt?.payload} />
+          </section>
         </div>
+      )}
 
-        {rawToken ? (
-          <div className="token-raw-section">
-            <div className="token-raw-label-row">
-              <span className="token-section-label">Access token</span>
-              <button className="token-copy-btn" onClick={handleCopy}>
-                <CopyIcon />
-                {copied ? 'Copied!' : 'Copy'}
-              </button>
+      {details.length > 0 && (
+        <dl className="rows">
+          {details.map(({ label, value }) => (
+            <div key={label} className="row">
+              <dt className="row-term">{label}</dt>
+              <dd className="row-body mono">{value}</dd>
             </div>
-            <code className="token-raw">
-              <span className="token-part--header">{parts[0]}</span>
-              <span className="token-dot">.</span>
-              <span className="token-part--payload">{parts[1]}</span>
-              <span className="token-dot">.</span>
-              <span className="token-part--signature">{parts[2]}</span>
-            </code>
-          </div>
-        ) : (
-          <div className="token-raw-section">
-            <div className="token-raw-label-row">
-              <span className="token-section-label">Access token</span>
-            </div>
-            <code className="token-raw token-raw--loading">Loading…</code>
-          </div>
-        )}
+          ))}
+        </dl>
+      )}
+    </main>
+  )
+}
 
-        <div className="token-decoded-grid">
-          <div className="token-code-box">
-            <div className="token-code-box-header token-code-box-header--header">JWT Header</div>
-            <pre className="token-code-pre">
-              {jwtHeader ? JSON.stringify(jwtHeader, null, 2) : '…'}
-            </pre>
-          </div>
-          <div className="token-code-box">
-            <div className="token-code-box-header token-code-box-header--payload">JWT Payload</div>
-            <pre className="token-code-pre">
-              {jwtPayload ? JSON.stringify(jwtPayload, null, 2) : '…'}
-            </pre>
-          </div>
-        </div>
-
-        {(issuer ?? audience ?? scopes) && (
-          <div className="token-meta-row">
-            {issuer && (
-              <div className="token-meta-item">
-                <div className="token-meta-label">Issuer</div>
-                <div className="token-meta-value">{issuer}</div>
-              </div>
-            )}
-            {audience && (
-              <div className="token-meta-item">
-                <div className="token-meta-label">Audience</div>
-                <div className="token-meta-value">{audience}</div>
-              </div>
-            )}
-            {scopes && (
-              <div className="token-meta-item">
-                <div className="token-meta-label">Scopes</div>
-                <div className="token-meta-value">{scopes}</div>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
+export default function TokenDebugPage() {
+  return (
+    <>
+      <SignedIn>
+        <TokenDebug />
+      </SignedIn>
+      <SignedOut>
+        <SignedOutNotice>Sign in to inspect your access token.</SignedOutNotice>
+      </SignedOut>
+    </>
   )
 }

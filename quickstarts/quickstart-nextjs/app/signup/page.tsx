@@ -1,27 +1,25 @@
 'use client'
-import Link from 'next/link'
 import { SignedIn, SignedOut, SignUp } from '@thunderid/nextjs'
-import Nav from '../components/Nav'
+import AlreadySignedIn from '../components/AlreadySignedIn'
 
 export default function SignUpPage() {
   return (
-    <div className="app">
-      <Nav />
-
+    <>
       <SignedIn>
-        <main className="auth-main">
-          <div className="auth-card">
-            <p className="auth-subtitle">You&apos;re already signed in.</p>
-            <Link href="/" className="btn-primary">Go home</Link>
-          </div>
-        </main>
+        <AlreadySignedIn />
       </SignedIn>
 
       <SignedOut>
-        <main className="auth-main">
-          <SignUp afterSignUpUrl="/" />
+        <main className="page signed-out">
+          <div className="signed-out-intro">
+            <h1 className="title">Create your account.</h1>
+            <p className="lead">One account for every ACME app.</p>
+          </div>
+          <div className="auth-form">
+            <SignUp afterSignUpUrl="/" />
+          </div>
         </main>
       </SignedOut>
-    </div>
+    </>
   )
 }

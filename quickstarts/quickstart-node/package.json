@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@thunderid/node": "latest",
-    "boxen": "^8.0.1",
     "picocolors": "^1.1.1"
   }
 }

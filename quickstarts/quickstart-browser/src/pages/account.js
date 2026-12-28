@@ -6,78 +6,36 @@ import {
   supportsCredential,
   updateMeCredentials,
 } from '@thunderid/browser'
-import { createFetcher, escapeHtml, fetchProfileFormContext, renderProfileFields, attachProfileFieldHandlers } from '../components/profileFields.js'
+import { createFetcher, fetchProfileFormContext, renderProfileFields, attachProfileFieldHandlers } from '../components/profileFields.js'
+import { escapeHtml } from '../utils.js'
 
-const ICON_HOME = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10h14V10"/></svg>`
-const ICON_PERSON = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
-const ICON_SHIELD = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`
 const ICON_EYE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`
 const ICON_CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
 const ICON_X = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
-const ICON_CHEVRON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`
 
-const TABS = [
-  { id: 'home', label: 'Home', icon: ICON_HOME },
-  { id: 'personal', label: 'Personal info', icon: ICON_PERSON },
-  { id: 'security', label: 'Security', icon: ICON_SHIELD },
-]
-
-const TILES = [
-  { id: 'personal', icon: ICON_PERSON, tone: 'blue', title: 'Personal info', description: 'Name, email, phone, and profile photo' },
-  { id: 'security', icon: ICON_SHIELD, tone: 'green', title: 'Security', description: 'Password and other credentials' },
-]
-
-// Mirrors the React/Vue quickstarts' Security tab: one credential per row.
 const CREDENTIALS = [
   {
     attribute: CredentialConstants.PASSWORD,
     title: 'Password',
-    description: 'Used to sign in to your account.',
     cta: 'Change password',
     submitLabel: 'Update Password',
   },
 ]
 
-function renderHomeTab(user) {
-  const givenName = user?.given_name || user?.givenName || user?.name || user?.username || 'there'
-
-  const tiles = TILES.map(
-    (tile) => `
-      <button type="button" class="account-tile" data-tab="${tile.id}">
-        <span class="account-tile-icon account-tile-icon--${tile.tone}">${tile.icon}</span>
-        <span class="account-tile-title">${escapeHtml(tile.title)}</span>
-        <span class="account-tile-desc">${escapeHtml(tile.description)}</span>
-      </button>`,
-  ).join('')
-
-  return `
-    <h2 class="account-content-title">Hi, ${escapeHtml(givenName)}</h2>
-    <p class="account-content-subtitle">Manage your info and security across ThunderID apps.</p>
-    <div class="account-tiles">${tiles}</div>`
-}
-
-function renderCredentialCard(credential, { schema, openAttribute }) {
+function renderCredential(credential, { schema, openAttribute }) {
   const isOpen = openAttribute === credential.attribute
 
   return `
-    <div class="account-security-card">
-      <div class="account-security-card-row">
-        <div>
-          <div class="account-security-card-title">${escapeHtml(credential.title)}</div>
-          <div class="account-security-card-desc">${escapeHtml(credential.description)}</div>
-        </div>
-        <button type="button" class="account-security-card-cta" aria-expanded="${isOpen}" data-cred-toggle="${credential.attribute}">
-          ${escapeHtml(credential.cta)}
-          <span class="account-security-card-chevron${isOpen ? ' account-security-card-chevron--open' : ''}">${ICON_CHEVRON}</span>
-        </button>
-      </div>
+    <div>
+      <button type="button" class="btn btn-secondary" aria-expanded="${isOpen}" data-cred-toggle="${credential.attribute}">
+        ${escapeHtml(credential.cta)}
+      </button>
       ${isOpen ? renderCredentialForm(credential, schema) : ''}
     </div>`
 }
 
-// The form fields, always rendered so the "unavailable" state has something to sit behind
-// (blurred, disabled) rather than showing nothing at all — matches
-// `BaseChangeCredential`'s unavailable rendering in the React/Vue SDKs.
+// The form fields are always rendered, so the "unavailable" state has something to sit behind
+// (blurred, disabled), like `BaseChangeCredential` in the React and Vue SDKs.
 function renderCredentialFields(credential) {
   const nameLower = credential.title.toLowerCase()
   const newFieldId = `cred-${credential.attribute}-new`
@@ -87,25 +45,25 @@ function renderCredentialFields(credential) {
     <div class="cred-field">
       <label class="cred-label" for="${newFieldId}">New ${escapeHtml(credential.title)}</label>
       <div class="cred-input-wrap">
-        <input id="${newFieldId}" type="password" class="cred-input" data-cred-field="newValue" placeholder="Enter your new ${escapeHtml(nameLower)}" autocomplete="new-password" />
-        <button type="button" class="cred-eye-btn" data-cred-toggle-visibility aria-label="Show password">${ICON_EYE}</button>
+        <input id="${newFieldId}" type="password" class="input" data-cred-field="newValue" placeholder="Enter your new ${escapeHtml(nameLower)}" autocomplete="new-password" />
+        <button type="button" class="control control--icon cred-eye-btn" data-cred-toggle-visibility aria-label="Show password">${ICON_EYE}</button>
       </div>
     </div>
     <div class="cred-requirements" data-cred-requirements hidden>
-      <p class="cred-requirements-heading">Your ${escapeHtml(nameLower)} must have:</p>
+      <p class="label">Your ${escapeHtml(nameLower)} must have:</p>
       <ul class="cred-requirements-list" data-cred-requirements-list></ul>
     </div>
     <div class="cred-field">
       <label class="cred-label" for="${confirmFieldId}">Confirm New ${escapeHtml(credential.title)}</label>
       <div class="cred-input-wrap">
-        <input id="${confirmFieldId}" type="password" class="cred-input" data-cred-field="confirmValue" placeholder="Re-enter your new ${escapeHtml(nameLower)}" autocomplete="new-password" />
-        <button type="button" class="cred-eye-btn" data-cred-toggle-visibility aria-label="Show password">${ICON_EYE}</button>
+        <input id="${confirmFieldId}" type="password" class="input" data-cred-field="confirmValue" placeholder="Re-enter your new ${escapeHtml(nameLower)}" autocomplete="new-password" />
+        <button type="button" class="control control--icon cred-eye-btn" data-cred-toggle-visibility aria-label="Show password">${ICON_EYE}</button>
       </div>
     </div>
-    <div class="account-security-card-error" data-cred-error hidden></div>
-    <div class="account-security-card-success" data-cred-success hidden>Your ${escapeHtml(nameLower)} has been updated.</div>
-    <div class="cred-form-actions">
-      <button type="button" class="btn-primary" data-cred-submit disabled>${escapeHtml(credential.submitLabel)}</button>
+    <div class="bad" role="alert" data-cred-error hidden></div>
+    <div class="ok" role="status" data-cred-success hidden>Your ${escapeHtml(nameLower)} has been updated.</div>
+    <div>
+      <button type="button" class="btn btn-primary" data-cred-submit disabled>${escapeHtml(credential.submitLabel)}</button>
     </div>`
 }
 
@@ -116,60 +74,48 @@ function renderCredentialForm(credential, schema) {
   const body = unavailable
     ? `
       <div class="cred-unavailable">
-        <div class="cred-unavailable-content" inert>${fields}</div>
+        <div class="cred-form cred-unavailable-content" inert>${fields}</div>
         <div class="cred-unavailable-overlay" role="status">
           <strong>${escapeHtml(credential.title)} changes unavailable</strong>
           <div>Please contact your administrator.</div>
         </div>
       </div>`
-    : `<div data-cred-form="${credential.attribute}">${fields}</div>`
+    : `<div class="cred-form" data-cred-form="${credential.attribute}">${fields}</div>`
 
-  return `<div class="account-security-card-form">${body}</div>`
+  return `<div class="credential-form">${body}</div>`
 }
 
-function renderSecurityTab({ schema, openAttribute }) {
-  const cards = CREDENTIALS.map((credential) => renderCredentialCard(credential, { schema, openAttribute })).join('')
-
-  return `
-    <h2 class="account-content-title">Security</h2>
-    <p class="account-content-subtitle">Manage your password and other credentials.</p>
-    <div class="account-security-list">${cards}</div>`
+function renderCredentials({ schema, openAttribute }) {
+  return CREDENTIALS.map((credential) => renderCredential(credential, { schema, openAttribute })).join('')
 }
 
-function renderPersonalTab(user, { schema, profile }) {
+function renderAccountPage({ user, schema, profile }) {
   return `
-    <h2 class="account-content-title">Personal info</h2>
-    <p class="account-content-subtitle">Manage the basic profile info others may see.</p>
-    <div class="account-box">${renderProfileFields(user, { schema, profile })}</div>`
-}
+    <div class="page-heading">
+      <h1 class="title">Account</h1>
+      <p class="lead">Manage your info and security across ACME apps.</p>
+      <nav class="section-nav" aria-label="Account sections">
+        <button type="button" class="btn btn-secondary btn--small account-nav-item" data-tab="personal">Personal info</button>
+        <button type="button" class="btn btn-secondary btn--small account-nav-item" data-tab="security">Security</button>
+      </nav>
+    </div>
 
-function renderAccountPage({ tab, user, schema, profile, openAttribute }) {
-  const nav = TABS.map(
-    (t) => `
-      <button type="button" class="account-nav-item${tab === t.id ? ' account-nav-item--active' : ''}" data-tab="${t.id}">
-        ${t.icon}
-        ${escapeHtml(t.label)}
-      </button>`,
-  ).join('')
+    <div>
+      <section class="account-section" data-section="personal">
+        <div class="account-section-intro">
+          <h2 class="section-title">Personal info</h2>
+          <p class="muted">The basic profile info others may see.</p>
+        </div>
+        <div class="account-section-body">${renderProfileFields(user, { schema, profile })}</div>
+      </section>
 
-  let content
-  if (tab === 'personal') {
-    content = renderPersonalTab(user, { schema, profile })
-  } else if (tab === 'security') {
-    content = renderSecurityTab({ schema, openAttribute })
-  } else {
-    content = renderHomeTab(user)
-  }
-
-  return `
-    <div class="account-page">
-      <aside class="account-sidebar">
-        <h1 class="account-sidebar-title">Account</h1>
-        <nav class="account-nav">${nav}</nav>
-      </aside>
-      <main class="account-content">
-        <div class="account-content-inner" id="account-content-inner">${content}</div>
-      </main>
+      <section class="account-section" data-section="security">
+        <div class="account-section-intro">
+          <h2 class="section-title">Security</h2>
+          <p class="muted">Your password and other credentials.</p>
+        </div>
+        <div class="account-section-body account-security-list"></div>
+      </section>
     </div>`
 }
 
@@ -237,71 +183,54 @@ function attachCredentialForm(formEl, { attribute, schema, baseUrl, auth, onDone
   })
 }
 
-// Self-mounting Account page: fetches the schema/profile once, then owns its own tab and
-// per-credential open/closed state, re-rendering just its own container on every change
-// rather than the whole app shell.
-export async function mountAccountPage(container, { user, auth, initialTab = 'home', onUserUpdated }) {
+// Fetches the schema and profile once, then owns the open or closed state of each credential.
+export async function mountAccountPage(container, { user, auth, onUserUpdated }) {
   const baseUrl = import.meta.env.VITE_THUNDERID_BASE_URL
 
-  let tab = initialTab
-  let openAttribute = null
-  let currentUser = user
-
+  container.innerHTML = '<p class="muted">Loading…</p>'
   const { schema, profile } = await fetchProfileFormContext({ baseUrl, auth })
+  // The user moved to another page while the profile was loading.
+  if (!container.isConnected) return
 
-  const render = () => {
-    container.innerHTML = renderAccountPage({ tab, user: currentUser, schema, profile, openAttribute })
-    attachHandlers()
-  }
+  container.innerHTML = renderAccountPage({ user, schema, profile })
 
-  const attachHandlers = () => {
-    container.querySelectorAll('[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        tab = btn.dataset.tab
-        openAttribute = null
-        render()
-      })
+  container.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      container.querySelector(`[data-section="${btn.dataset.tab}"]`).scrollIntoView({ behavior: 'smooth' })
     })
+  })
 
-    if (tab === 'personal') {
-      attachProfileFieldHandlers({
-        user: currentUser,
-        auth,
+  attachProfileFieldHandlers({ user, auth, schema, profile, onSaved: onUserUpdated })
+
+  const list = container.querySelector('.account-security-list')
+  let openAttribute = null
+
+  const renderSecurity = () => {
+    list.innerHTML = renderCredentials({ schema, openAttribute })
+
+    const formEl = list.querySelector('[data-cred-form]')
+    if (formEl) {
+      attachCredentialForm(formEl, {
+        attribute: formEl.dataset.credForm,
         schema,
-        profile,
-        onSaved: (updatedUser) => {
-          currentUser = updatedUser
-          onUserUpdated?.(updatedUser)
+        baseUrl,
+        auth,
+        onDone: () => {
+          openAttribute = null
+          renderSecurity()
         },
       })
     }
-
-    if (tab === 'security') {
-      // The same button opens and closes the form: clicking it while its own credential is
-      // already open collapses it, same as clicking the chevron.
-      container.querySelectorAll('[data-cred-toggle]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const attribute = btn.dataset.credToggle
-          openAttribute = openAttribute === attribute ? null : attribute
-          render()
-        })
-      })
-
-      const formEl = container.querySelector('[data-cred-form]')
-      if (formEl) {
-        attachCredentialForm(formEl, {
-          attribute: formEl.dataset.credForm,
-          schema,
-          baseUrl,
-          auth,
-          onDone: () => {
-            openAttribute = null
-            render()
-          },
-        })
-      }
-    }
   }
 
-  render()
+  // The same button opens and closes the form.
+  list.addEventListener('click', (e) => {
+    const attribute = e.target.closest('[data-cred-toggle]')?.dataset.credToggle
+    if (!attribute) return
+    openAttribute = openAttribute === attribute ? null : attribute
+    renderSecurity()
+    list.querySelector(`[data-cred-toggle="${attribute}"]`).focus()
+  })
+
+  renderSecurity()
 }

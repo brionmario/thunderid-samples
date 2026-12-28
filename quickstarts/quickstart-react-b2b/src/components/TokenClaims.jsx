@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useThunderID } from '@thunderid/react'
+import JsonBlock from './JsonBlock'
+
+const CLAIMS = ['ouName', 'ouHandle', 'ouId', 'roles', 'scope']
 
 const decodePayload = (token) => {
   const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -26,30 +29,22 @@ export default function TokenClaims() {
   }
 
   return (
-    <section className="section">
-      <div className="section-label">Access token</div>
-      <p className="section-desc">The organization, roles and scopes ThunderID issued for this company.</p>
-      <dl className="claims">
-        <dt>ouName</dt>
-        <dd>{claims.ouName}</dd>
-        <dt>ouHandle</dt>
-        <dd>{claims.ouHandle}</dd>
-        <dt>ouId</dt>
-        <dd>{claims.ouId}</dd>
-        <dt>roles</dt>
-        <dd>
-          <span className="chips">
-            {(claims.roles ?? []).length > 0
-              ? claims.roles.map((role) => <span key={role} className="chip">{role}</span>)
-              : 'none'}
-          </span>
-        </dd>
-        <dt>scope</dt>
-        <dd>{claims.scope}</dd>
+    <section id="access-token" className="section">
+      <div className="section-intro">
+        <h2 className="section-label">Access token</h2>
+        <p className="muted">The organization, roles and scopes ThunderID issued for this company.</p>
+      </div>
+      <dl className="claims rows">
+        {CLAIMS.map((name) => (
+          <div key={name} className="row">
+            <dt className="row-term">{name}</dt>
+            <dd className="row-body mono">{[claims[name]].flat().join(', ') || 'none'}</dd>
+          </div>
+        ))}
       </dl>
-      <details className="code-box">
+      <details className="claims-json">
         <summary>All claims</summary>
-        <pre>{JSON.stringify(claims, null, 2)}</pre>
+        <JsonBlock value={claims} />
       </details>
     </section>
   )

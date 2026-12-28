@@ -1,76 +1,39 @@
-const HERO_MARK = `<svg width="32" height="40" viewBox="0 0 207 257" fill="none">
-  <path d="M55.4763 26.4391L58.8866 0H0V26.4391H55.4763Z" fill="#05213F" id="hero-mark-top"/>
-  <path d="M39.8438 147.407L49.5455 72.2839H4.9909e-05V256.743H60.5602L80.048 147.407H39.8438Z" fill="#3688FF"/>
-  <path d="M192.42 59.361C182.782 40.2307 168.929 25.5705 150.903 15.3381C145.501 12.2662 139.761 9.6605 133.703 7.5208L115.401 103.702H159.757L76.2987 256.743H83.3735C109.449 256.743 131.69 251.574 150.14 241.236C168.569 230.897 182.634 216.131 192.356 196.959C202.058 177.765 206.909 154.8 206.909 128.043C206.909 101.286 202.079 78.5123 192.441 59.3821L192.42 59.361Z" fill="#3688FF"/>
-</svg>`
+import { renderCopyButton } from '../components/copyButton.js'
+import { renderJsonBlock } from '../components/jsonBlock.js'
+import { escapeHtml } from '../utils.js'
 
-const ICON_CLOCK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
-const ICON_TIMER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M12 14v-4"/><path d="M4 13a8 8 0 0 1 8-7 8 8 0 1 1-5.3 14L4 17.6"/><path d="M9 17H4v5"/></svg>`
-const ICON_BUILDING = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>`
-const ICON_ARROW = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>`
+const AFTER_SIGN_IN = [
+  { title: 'Home', body: 'Your name, when you signed in, and how long the session has left.' },
+  { title: 'Account', body: 'Edit your profile and change your password.' },
+  { title: 'Token debug', body: 'The access token, its header, and every claim in its payload.' },
+]
 
 const NEXT_STEPS = [
   {
-    n: '01',
     title: 'Explore use cases',
-    body: 'See what you can build — auth flows for web, mobile, APIs, and agents.',
-    cta: 'Browse use cases',
+    body: 'Auth flows for web, mobile, APIs and agents.',
+    cta: 'Browse',
     href: 'https://thunderid.dev/docs/next/use-cases/overview/',
   },
   {
-    n: '02',
     title: 'Learn about flows',
-    body: 'Understand how authorization code, PKCE, client credentials, and device flows work.',
+    body: 'Authorization code, PKCE, client credentials and device flows.',
     cta: 'Read guide',
     href: 'https://thunderid.dev/docs/next/guides/flows/what-are-flows/',
   },
   {
-    n: '03',
     title: 'Style your experience',
-    body: 'Customize the login UI, branding, and email templates to match your product.',
+    body: 'Login UI, branding and email templates.',
     cta: 'Design guide',
     href: 'https://thunderid.dev/docs/next/guides/design/overview/',
   },
   {
-    n: '04',
     title: 'Explore SDK APIs',
-    body: 'Full Browser SDK reference — client methods, PKCE configuration, and token management.',
-    cta: 'SDK reference',
+    body: 'Client methods, PKCE configuration and token management.',
+    cta: 'Reference',
     href: 'https://thunderid.dev/docs/next/sdks/browser/overview/',
   },
 ]
-
-function escapeHtml(str) {
-  if (str == null) return ''
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function getInitials(user) {
-  const given = user?.given_name || ''
-  const family = user?.family_name || ''
-  if (given && family) return (given[0] + family[0]).toUpperCase()
-  const name = user?.name || user?.username || user?.email || '?'
-  const parts = name.trim().split(/\s+/)
-  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-  return name.slice(0, 2).toUpperCase()
-}
-
-function getAvatarUrl(user) {
-  return user?.profile || user?.profileUrl || user?.picture || user?.URL || null
-}
-
-function renderAvatar(user, className) {
-  const avatarUrl = getAvatarUrl(user)
-  if (avatarUrl) {
-    return `<div class="${className}"><img src="${escapeHtml(avatarUrl)}" alt="" /></div>`
-  }
-  return `<div class="${className}">${escapeHtml(getInitials(user))}</div>`
-}
 
 function greeting(name) {
   const h = new Date().getHours()
@@ -79,243 +42,132 @@ function greeting(name) {
 }
 
 function formatTime(unixSeconds) {
-  if (!unixSeconds) return '—'
+  if (!unixSeconds) return '…'
   return new Date(unixSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-export function formatCountdown(secsLeft) {
-  if (secsLeft <= 0) return { text: 'Expired', color: '#d95757' }
-  if (secsLeft < 300) {
-    const m = Math.floor(secsLeft / 60), s = secsLeft % 60
-    return { text: `${m}m ${s}s`, color: '#e88b3a' }
-  }
-  if (secsLeft < 3600) {
-    const m = Math.floor(secsLeft / 60), s = secsLeft % 60
-    return { text: `${m}m ${s}s`, color: '#2fbd6b' }
-  }
-  const hr = Math.floor(secsLeft / 3600), m = Math.floor((secsLeft % 3600) / 60)
-  return { text: `${hr}h ${m}m`, color: '#2fbd6b' }
+function formatCountdown(secsLeft) {
+  if (secsLeft <= 0) return 'Expired'
+  if (secsLeft < 3600) return `${Math.floor(secsLeft / 60)}m ${secsLeft % 60}s`
+  return `${Math.floor(secsLeft / 3600)}h ${Math.floor((secsLeft % 3600) / 60)}m`
+}
+
+function shortenToken(token) {
+  return token.length > 20 ? `${token.slice(0, 8)}…${token.slice(-8)}` : token
 }
 
 export function renderSignedOut() {
   return `
-    <section class="hero">
-      <div class="hero-inner">
-        <div class="hero-mark">${HERO_MARK}</div>
-        <div class="hero-badge">
-          <span class="hero-badge-line"></span>
-          <span>Open source</span>
-          <span class="hero-badge-line"></span>
-        </div>
-        <h1 class="hero-title">Auth for Modern Apps and Agents</h1>
-        <p class="hero-subtitle">
-          ThunderID gives you OAuth 2.0, PKCE, MFA, and JWT out of the box.
-          Clone the Quickstart and ship auth before lunch.
+    <main class="page signed-out">
+      <div class="signed-out-intro">
+        <h1 class="title">You’re signed out.</h1>
+        <p class="lead">
+          Sign in, and this page becomes your profile, your session, and the tokens behind them.
         </p>
-        <div class="hero-ctas">
-          <button class="btn-primary" id="hero-sign-in-btn">Sign in</button>
-        </div>
-        <hr class="hero-divider">
-        <div class="hero-stats">
-          <div class="stat">
-            <span class="stat-value">OAuth 2.0</span>
-            <span class="stat-label">Authorization standard</span>
-          </div>
-          <div class="stat">
-            <span class="stat-value">&lt; 5 min</span>
-            <span class="stat-label">Integration time</span>
-          </div>
-          <div class="stat">
-            <span class="stat-value">Apache 2.0</span>
-            <span class="stat-label">License</span>
-          </div>
-        </div>
+        <button type="button" class="btn btn-primary btn--large" id="hero-sign-in-btn">Sign in</button>
       </div>
-    </section>`
+
+      <div class="signed-out-preview">
+        <h2 class="label">After you sign in</h2>
+        <dl class="rows">
+          ${AFTER_SIGN_IN.map(({ title, body }) => `
+            <div class="row">
+              <dt class="row-term">${title}</dt>
+              <dd class="row-body muted">${body}</dd>
+            </div>`).join('')}
+        </dl>
+      </div>
+    </main>`
 }
 
 export function attachSignedOutHandlers({ auth }) {
-  document.getElementById('hero-sign-in-btn')?.addEventListener('click', () => auth.signIn())
-}
+  const btn = document.getElementById('hero-sign-in-btn')
 
-export function renderConfigNeeded(missing) {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-
-  return `
-    <section class="hero">
-      <div class="hero-inner">
-        <div class="hero-mark">${HERO_MARK}</div>
-        <div class="hero-badge config-badge">
-          <span class="hero-badge-line"></span>
-          <span>Setup required</span>
-          <span class="hero-badge-line"></span>
-        </div>
-        <h1 class="hero-title">Configuration needed</h1>
-        <p class="hero-subtitle">
-          This quickstart can't reach ThunderID yet. Follow the steps below,
-          then restart the dev server.
-        </p>
-
-        <div class="config-step">
-          <div class="config-step-label">Step 1 &middot; Set environment variables</div>
-          <ul class="config-list">
-            ${missing.map(key => `<li class="config-list-item">${escapeHtml(key)}</li>`).join('')}
-          </ul>
-          <p class="config-hint">
-            Copy <code>.env.example</code> to <code>.env</code>, fill in the
-            values from your ThunderID application, then run <code>npm run dev</code> again.
-          </p>
-        </div>
-
-        <div class="config-step">
-          <div class="config-step-label">Step 2 &middot; Allow this origin for CORS</div>
-          <div class="config-box">
-            <p class="config-box-body">
-              Sign-in requests from this origin will be blocked by the browser
-              until it's added to your ThunderID deployment's allowed CORS
-              origins. In the <strong>ThunderID Console</strong>, go to
-              <strong> Settings &rarr; CORS &rarr; Allowed origins</strong> and
-              add it.
-            </p>
-            <div class="config-value-row">
-              <code class="config-value">${escapeHtml(origin)}</code>
-              <button class="token-copy-btn config-copy-btn" data-copy="${escapeHtml(origin)}">Copy</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="config-step">
-          <div class="config-step-label">Step 3 &middot; Register redirect URIs</div>
-          <div class="config-box">
-            <p class="config-box-body">
-              This origin also doubles as this app's Authorized redirect URI
-              and Post-Logout Redirect URI. In the <strong>ThunderID
-              Console</strong>, open this application and go to
-              <strong> Advanced Settings &rarr; OAuth2 Configuration</strong>,
-              then add it to both fields below.
-            </p>
-            <div class="config-value-group">
-              <div>
-                <div class="config-value-label">Authorized redirect URI</div>
-                <div class="config-value-row">
-                  <code class="config-value">${escapeHtml(origin)}</code>
-                  <button class="token-copy-btn config-copy-btn" data-copy="${escapeHtml(origin)}">Copy</button>
-                </div>
-              </div>
-              <div>
-                <div class="config-value-label">Post-Logout Redirect URI</div>
-                <div class="config-value-row">
-                  <code class="config-value">${escapeHtml(origin)}</code>
-                  <button class="token-copy-btn config-copy-btn" data-copy="${escapeHtml(origin)}">Copy</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p class="config-docs-note">
-          Need more info? Take a look at the
-          <a href="https://thunderid.dev/docs/next/getting-started/connect-your-application/browser/" target="_blank" rel="noopener noreferrer">Browser quickstart guide.</a>
-        </p>
-      </div>
-    </section>`
-}
-
-export function attachConfigNeededHandlers() {
-  if (!navigator.clipboard) return
-  document.querySelectorAll('.config-copy-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      navigator.clipboard.writeText(btn.getAttribute('data-copy') || '').then(() => {
-        const original = btn.textContent
-        btn.textContent = 'Copied!'
-        setTimeout(() => { btn.textContent = original }, 1500)
-      })
-    })
+  btn.addEventListener('click', async () => {
+    btn.disabled = true
+    btn.textContent = 'Signing in…'
+    try {
+      await auth.signIn()
+    } catch (err) {
+      console.error(err)
+      btn.disabled = false
+      btn.textContent = 'Sign in'
+    }
   })
 }
 
-export function renderHome({ user, idToken }) {
-  const now = Math.floor(Date.now() / 1000)
+export function renderHome({ user, idToken, rawToken }) {
   const givenName = user?.given_name || user?.name || user?.username || 'there'
-  const email = user?.email || ''
-
-  const authTime = idToken?.auth_time
-  const exp = idToken?.exp
-  const secsLeft = exp ? Math.max(0, exp - now) : null
-  const countdown = secsLeft !== null ? formatCountdown(secsLeft) : null
-  const orgName = escapeHtml(idToken?.org_name || idToken?.org_handle || 'Default')
+  const signedInAs = user?.email || user?.username
+  const organizationName = idToken?.org_name || idToken?.org_handle || 'Default'
 
   return `
-    <main class="home-main">
-      <div class="home-greeting">
-        ${renderAvatar(user, 'home-avatar-initials')}
-        <div class="home-greeting-text">
-          <h1 class="home-greeting-name">${escapeHtml(greeting(givenName))}</h1>
-          <div class="home-greeting-meta">
-            ${email ? `<span>${escapeHtml(email)}</span><span class="home-dot"></span>` : ''}
-            <span class="home-session-active">
-              <span class="home-session-dot"></span>
-              Session active
-            </span>
-          </div>
-        </div>
+    <main class="page">
+      <div class="page-heading">
+        <h1 class="title">${escapeHtml(greeting(givenName))}</h1>
+        ${signedInAs ? `<p class="lead">You’re signed in as <span class="mono">${escapeHtml(signedInAs)}</span></p>` : ''}
       </div>
 
-      <div class="home-stats">
-        <div class="home-stat">
-          <div class="home-stat-icon">${ICON_CLOCK}</div>
-          <div>
-            <div class="home-stat-value">${formatTime(authTime)}</div>
-            <div class="home-stat-label">Signed in at</div>
-          </div>
+      <dl class="stats">
+        <div class="stat">
+          <dt class="label">Signed in at</dt>
+          <dd>${formatTime(idToken?.auth_time ?? idToken?.iat)}</dd>
         </div>
-        <div class="home-stat home-stat--bordered">
-          <div class="home-stat-icon">${ICON_TIMER}</div>
-          <div>
-            <div
-              class="home-stat-value home-stat-value--mono"
-              id="countdown-value"
-              ${countdown ? `style="color:${countdown.color}"` : ''}
-            >${countdown ? countdown.text : '—'}</div>
-            <div class="home-stat-label">Session expires in</div>
-          </div>
+        <div class="stat">
+          <dt class="label">Session expires in</dt>
+          <dd id="countdown-value">…</dd>
         </div>
-        <div class="home-stat home-stat--bordered">
-          <div class="home-stat-icon">${ICON_BUILDING}</div>
-          <div>
-            <div class="home-stat-value">${orgName}</div>
-            <div class="home-stat-label">Organisation</div>
-          </div>
+        <div class="stat">
+          <dt class="label">Organisation</dt>
+          <dd>${escapeHtml(organizationName)}</dd>
         </div>
-      </div>
+      </dl>
 
-      <div class="home-next-label">What's next</div>
-      <div class="home-next-list">
-        ${NEXT_STEPS.map(step => `
-          <a href="${step.href}" target="_blank" rel="noopener noreferrer" class="home-next-item">
-            <span class="home-next-n">${step.n}</span>
-            <div class="home-next-body">
-              <div class="home-next-title">${step.title}</div>
-              <div class="home-next-desc">${step.body}</div>
+      <div class="columns">
+        <div class="column column--wide">
+          <section class="code-section">
+            <div class="code-header">
+              <h2 class="label">ID token claims</h2>
+              ${renderCopyButton({ value: idToken && JSON.stringify(idToken, null, 2), label: 'ID token claims' })}
             </div>
-            <span class="home-next-cta">${step.cta} ${ICON_ARROW}</span>
-          </a>`).join('')}
+            ${renderJsonBlock(idToken)}
+          </section>
+          <section class="code-section">
+            <div class="code-header">
+              <h2 class="label">Access token</h2>
+              ${renderCopyButton({ value: rawToken, label: 'access token' })}
+            </div>
+            <pre class="code">${rawToken ? escapeHtml(shortenToken(rawToken)) : '…'}</pre>
+          </section>
+        </div>
+
+        <section class="column column--narrow next-steps">
+          <h2 class="label">What’s next</h2>
+          <ul class="rows">
+            ${NEXT_STEPS.map(({ title, body, cta, href }) => `
+              <li class="row">
+                <div class="row-body">
+                  <p class="row-title">${title}</p>
+                  <p class="muted">${body}</p>
+                </div>
+                <a href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${cta}: ${title}">${cta}</a>
+              </li>`).join('')}
+          </ul>
+        </section>
       </div>
     </main>`
 }
 
 export function startCountdown({ idToken }) {
-  const timer = setInterval(() => {
-    const el = document.getElementById('countdown-value')
-    if (!el) { clearInterval(timer); return }
-    const now = Math.floor(Date.now() / 1000)
-    const exp = idToken?.exp
-    const secsLeft = exp ? Math.max(0, exp - now) : null
-    if (secsLeft !== null) {
-      const cd = formatCountdown(secsLeft)
-      el.textContent = cd.text
-      el.style.color = cd.color
-    }
-  }, 1000)
-  return timer
+  if (!idToken?.exp) return null
+
+  const el = document.getElementById('countdown-value')
+  const update = () => {
+    const secsLeft = idToken.exp - Math.floor(Date.now() / 1000)
+    el.textContent = formatCountdown(secsLeft)
+    el.classList.toggle('bad', secsLeft < 300)
+  }
+
+  update()
+  return setInterval(update, 1000)
 }

@@ -1,4 +1,6 @@
 <script setup>
+import { ThunderIDDevtools } from '@thunderid/devtools/nuxt'
+
 const publicConfig = useRuntimeConfig().public.thunderid
 
 // Redirect-based flow (NUXT_PUBLIC_THUNDERID_CLIENT_ID set) sends the user to
@@ -18,11 +20,19 @@ const REQUIRED_ENV_VARS = [
       ]),
 ]
 const missingEnvVars = REQUIRED_ENV_VARS.filter((v) => !publicConfig?.[v.key]).map((v) => v.env)
+
+// ThunderID DevTools: view and change the SDK's configuration during development.
+const devtools = import.meta.dev ? ThunderIDDevtools : null
 </script>
 
 <template>
   <ConfigNotice v-if="missingEnvVars.length > 0" :missing="missingEnvVars" :is-redirect-flow="isRedirectFlow" />
   <ThunderIDRoot v-else>
-    <NuxtPage />
+    <AppNav>
+      <NuxtPage />
+    </AppNav>
+    <ClientOnly v-if="devtools">
+      <component :is="devtools" />
+    </ClientOnly>
   </ThunderIDRoot>
 </template>

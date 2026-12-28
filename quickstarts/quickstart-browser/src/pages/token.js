@@ -1,118 +1,87 @@
-const ICON_COPY = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
-
-function escapeHtml(str) {
-  if (str == null) return ''
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
+import { renderCopyButton } from '../components/copyButton.js'
+import { renderJsonBlock } from '../components/jsonBlock.js'
+import { escapeHtml } from '../utils.js'
 
 function decodeJwtPart(part) {
   try {
     const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
     const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=')
-    return JSON.parse(atob(padded))
+    const bytes = Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
+    return JSON.parse(new TextDecoder().decode(bytes))
   } catch {
     return null
   }
 }
 
-export function renderTokenDebug({ rawToken }) {
-  const now = Math.floor(Date.now() / 1000)
+function parseToken(rawToken) {
   const parts = rawToken ? rawToken.split('.') : []
-  const jwtHeader = parts[0] ? decodeJwtPart(parts[0]) : null
-  const jwtPayload = parts[1] ? decodeJwtPart(parts[1]) : null
+  // An opaque token has no parts to decode.
+  if (parts.length !== 3) return { isJwt: false }
+  return { isJwt: true, parts, header: decodeJwtPart(parts[0]), payload: decodeJwtPart(parts[1]) }
+}
 
-  const exp = jwtPayload?.exp
-  const expiresIn = exp ? exp - now : null
-  const expired = expiresIn !== null && expiresIn <= 0
-  const minsLeft = expiresIn !== null ? Math.abs(Math.floor(expiresIn / 60)) : null
+export function renderTokenDebug({ rawToken }) {
+  const { isJwt, parts, header, payload } = parseToken(rawToken)
 
-  const issuer = jwtPayload?.iss
-  const audience = Array.isArray(jwtPayload?.aud) ? jwtPayload.aud.join(', ') : jwtPayload?.aud
-  const scopes = jwtPayload?.scope
+  const details = [
+    { label: 'Issuer', value: payload?.iss },
+    { label: 'Audience', value: [payload?.aud].flat().join(', ') },
+    { label: 'Scopes', value: payload?.scope },
+  ].filter(({ value }) => value)
 
   return `
-    <main class="token-main">
-      <div class="token-header">
-        <div>
-          <h1 class="token-title">Token debug</h1>
-          <p class="token-subtitle">Inspect your access token and decoded claims.</p>
-        </div>
-        ${expiresIn !== null ? `
-          <div class="token-badge ${expired ? 'token-badge--expired' : 'token-badge--valid'}">
-            <span class="token-badge-dot"></span>
-            <span>${expired ? 'Expired' : `Valid · expires in ${minsLeft} min`}</span>
-          </div>` : ''}
+    <main class="page token-main">
+      <div class="page-heading">
+        <h1 class="title">Token debug</h1>
+        <p class="lead">The access token, its header, and every claim in its payload.</p>
+        ${payload?.exp ? '<p id="token-status"></p>' : ''}
       </div>
 
-      ${rawToken ? `
-        <div class="token-raw-section">
-          <div class="token-raw-label-row">
-            <span class="token-section-label">Access token</span>
-            <button class="token-copy-btn" id="copy-btn">${ICON_COPY} Copy</button>
-          </div>
-          <code class="token-raw">
-            <span class="token-part--header">${escapeHtml(parts[0] || '')}</span>
-            <span class="token-dot">.</span>
-            <span class="token-part--payload">${escapeHtml(parts[1] || '')}</span>
-            <span class="token-dot">.</span>
-            <span class="token-part--signature">${escapeHtml(parts[2] || '')}</span>
-          </code>
-        </div>` : `
-        <div class="token-raw-section">
-          <div class="token-raw-label-row">
-            <span class="token-section-label">Access token</span>
-          </div>
-          <code class="token-raw token-raw--loading">Loading…</code>
-        </div>`}
-
-      <div class="token-decoded-grid">
-        <div class="token-code-box">
-          <div class="token-code-box-header token-code-box-header--header">JWT Header</div>
-          <pre class="token-code-pre">${jwtHeader ? escapeHtml(JSON.stringify(jwtHeader, null, 2)) : '…'}</pre>
+      <section class="code-section">
+        <div class="code-header">
+          <h2 class="label">Access token</h2>
+          ${renderCopyButton({ value: rawToken, label: 'access token' })}
         </div>
-        <div class="token-code-box">
-          <div class="token-code-box-header token-code-box-header--payload">JWT Payload</div>
-          <pre class="token-code-pre">${jwtPayload ? escapeHtml(JSON.stringify(jwtPayload, null, 2)) : '…'}</pre>
-        </div>
-      </div>
+        <code class="code token-raw">${isJwt
+          ? `<span class="token-part--header">${escapeHtml(parts[0])}</span>.<span class="token-part--payload">${escapeHtml(parts[1])}</span>.<span class="token-part--signature">${escapeHtml(parts[2])}</span>`
+          : escapeHtml(rawToken || 'No access token is available.')}</code>
+        ${rawToken && !isJwt ? '<p class="muted">This access token is opaque, so it has no claims to decode.</p>' : ''}
+      </section>
 
-      ${issuer || audience || scopes ? `
-        <div class="token-meta-row">
-          ${issuer ? `
-            <div class="token-meta-item">
-              <div class="token-meta-label">Issuer</div>
-              <div class="token-meta-value">${escapeHtml(issuer)}</div>
-            </div>` : ''}
-          ${audience ? `
-            <div class="token-meta-item">
-              <div class="token-meta-label">Audience</div>
-              <div class="token-meta-value">${escapeHtml(audience)}</div>
-            </div>` : ''}
-          ${scopes ? `
-            <div class="token-meta-item">
-              <div class="token-meta-label">Scopes</div>
-              <div class="token-meta-value">${escapeHtml(scopes)}</div>
-            </div>` : ''}
+      ${isJwt ? `
+        <div class="columns">
+          <section class="column code-section">
+            <h2 class="label">JWT header</h2>
+            ${renderJsonBlock(header)}
+          </section>
+          <section class="column column--narrow code-section">
+            <h2 class="label">JWT payload</h2>
+            ${renderJsonBlock(payload)}
+          </section>
         </div>` : ''}
+
+      ${details.length > 0 ? `
+        <dl class="rows">
+          ${details.map(({ label, value }) => `
+            <div class="row">
+              <dt class="row-term">${label}</dt>
+              <dd class="row-body mono">${escapeHtml(value)}</dd>
+            </div>`).join('')}
+        </dl>` : ''}
     </main>`
 }
 
-export function attachTokenHandlers({ rawToken }) {
-  document.getElementById('copy-btn')?.addEventListener('click', async () => {
-    if (!rawToken || !navigator.clipboard) return
-    await navigator.clipboard.writeText(rawToken)
-    const btn = document.getElementById('copy-btn')
-    if (btn) {
-      btn.innerHTML = `${ICON_COPY} Copied!`
-      setTimeout(() => {
-        const b = document.getElementById('copy-btn')
-        if (b) b.innerHTML = `${ICON_COPY} Copy`
-      }, 1500)
-    }
-  })
+export function startTokenStatus({ rawToken }) {
+  const el = document.getElementById('token-status')
+  if (!el) return null
+
+  const { exp } = parseToken(rawToken).payload
+  const update = () => {
+    const secsLeft = exp - Math.floor(Date.now() / 1000)
+    el.className = secsLeft > 0 ? 'ok' : 'bad'
+    el.textContent = secsLeft > 0 ? `Valid, expires in ${Math.floor(secsLeft / 60)} min` : 'Expired'
+  }
+
+  update()
+  return setInterval(update, 1000)
 }

@@ -1,85 +1,79 @@
 <script setup>
-import { computed } from 'vue'
-import { SignedIn, SignedOut, SignInButton, UserDropdown, useTheme } from '@thunderid/vue'
+import { computed, watch } from 'vue'
+import { Loading, SignedIn, SignedOut, UserDropdown, useTheme } from '@thunderid/vue'
+import Header from './Header.vue'
+import LanguageSelect from './LanguageSelect.vue'
+import VueLogo from './icons/VueLogo.vue'
 
-const props = defineProps({
+const SETUP_GUIDE_URL = 'https://thunderid.dev/docs/next/getting-started/connect-your-application/vue/'
+
+const PAGES = [
+  { id: 'home', label: 'Home' },
+  { id: 'account', label: 'Account' },
+  { id: 'token', label: 'Token debug' },
+]
+
+defineProps({
   page: { type: String, default: 'home' },
-  dark: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:page', 'update:dark'])
+const emit = defineEmits(['update:page'])
 
-const isHome = computed(() => props.page === 'home')
+const { colorScheme, toggleTheme } = useTheme()
+const dark = computed(() => colorScheme.value === 'dark')
 
-const menuItems = computed(() => [
-  { label: 'Token debug', onClick: () => emit('update:page', 'token') },
-])
+const { host } = window.location
+const baseUrl = import.meta.env.VITE_THUNDERID_BASE_URL
+const clientId = import.meta.env.VITE_THUNDERID_CLIENT_ID
 
-const { toggleTheme } = useTheme()
-
-function toggleDark() {
-  emit('update:dark', !props.dark)
-  toggleTheme()
-}
+// The SDK holds the color scheme, so the app and the SDK's components always match.
+watch(colorScheme, (scheme) => document.documentElement.setAttribute('data-theme', scheme), { immediate: true })
 </script>
 
 <template>
-  <nav class="nav">
-    <a class="nav-logo" href="/" @click.prevent="emit('update:page', 'home')">
-      <svg width="24" height="24" viewBox="0 0 196.32 170.02" aria-hidden="true">
-        <path fill="#42b883" d="M120.83 0L98.16 39.26 75.49 0H0l98.16 170.02L196.32 0h-75.49z" />
-        <path fill="#35495e" d="M120.83 0L98.16 39.26 75.49 0H39.26l58.9 102.01L157.06 0h-36.23z" />
-      </svg>
-      <span class="wordmark-name">Quickstart</span>
-    </a>
-
-    <div class="nav-actions">
-      <button
-        v-if="!isHome"
-        class="nav-back-btn"
-        @click="emit('update:page', 'home')"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-        Home
-      </button>
-
-      <button
-        class="dark-toggle"
-        @click="toggleDark"
-        :aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'"
-      >
-        <svg v-if="dark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="5"/>
-          <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-          <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-        </svg>
-        <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-      </button>
-
-      <SignedIn>
-        <UserDropdown
-          :show-trigger-label="true"
-          :menu-items="menuItems"
-          profile-label="Manage Account"
-          :on-manage-profile="() => emit('update:page', 'account')"
-        />
-      </SignedIn>
-
-      <SignedOut>
-        <SignInButton as-child>
-          <template #default="{ signIn, isLoading }">
-            <button class="btn-primary" @click="signIn" :disabled="isLoading">
-              {{ isLoading ? 'Signing in…' : 'Sign in' }}
+  <div class="app">
+    <Header :dark="dark" @toggle-theme="toggleTheme" @home="emit('update:page', 'home')">
+      <template #nav>
+        <SignedIn>
+          <nav class="header-nav" aria-label="Main">
+            <button
+              v-for="{ id, label } in PAGES"
+              :key="id"
+              type="button"
+              :aria-current="page === id ? 'page' : undefined"
+              @click="emit('update:page', id)"
+            >
+              {{ label }}
             </button>
-          </template>
-        </SignInButton>
-      </SignedOut>
-    </div>
-  </nav>
+          </nav>
+        </SignedIn>
+        <SignedOut>
+          <span class="mono muted">{{ host }}</span>
+        </SignedOut>
+      </template>
+      <template #language>
+        <LanguageSelect />
+      </template>
+      <template #account>
+        <SignedIn>
+          <UserDropdown profile-label="Manage Account" :on-manage-profile="() => emit('update:page', 'account')" />
+        </SignedIn>
+      </template>
+    </Header>
+
+    <Loading>
+      <main class="page">
+        <p class="muted">Loading…</p>
+      </main>
+    </Loading>
+
+    <slot />
+
+    <footer class="footer">
+      <span class="footer-tech"><VueLogo :size="18" />Vue</span>
+      <span>base URL <span class="footer-value">{{ baseUrl }}</span></span>
+      <span>client ID <span class="footer-value">{{ clientId }}</span></span>
+      <a :href="SETUP_GUIDE_URL" target="_blank" rel="noopener noreferrer">Setup guide</a>
+    </footer>
+  </div>
 </template>

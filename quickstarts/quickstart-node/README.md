@@ -54,7 +54,7 @@ Authentication lives in its own service instead of being spread across the busin
 └── lib/
     ├── AuthService.mjs        Gets and caches this service's own access token
     ├── InventoryService.mjs   Business logic; asks AuthService for a token before answering
-    └── ui.mjs                 Terminal output, built on boxen and picocolors
+    └── ui.mjs                 Terminal output, built on picocolors
 ```
 
 - `lib/AuthService.mjs` creates a `ThunderIDNodeClient` with `grantType: 'client_credentials'`. With that set, `getAccessToken()` authenticates as the service itself and fetches, caches, and refreshes the token. It is the same method a user-facing app calls to read a session's token.

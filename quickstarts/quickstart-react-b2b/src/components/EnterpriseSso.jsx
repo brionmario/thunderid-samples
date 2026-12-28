@@ -49,30 +49,32 @@ export default function EnterpriseSso({ flowId, ouId, ouName }) {
   }
 
   return (
-    <section className="section">
-      <div className="section-label">Enterprise SSO</div>
-      <h2 className="section-title">Plug in {ouName}'s identity provider</h2>
-      <p className="section-desc">
-        Register an OpenID Connect application in your identity provider with the callback URL{' '}
-        <code>{callbackUrl}</code>, add it here, and select it. Employees then choose{' '}
-        <strong>Sign in with enterprise SSO</strong> and enter your organization handle.
-      </p>
+    <section id="enterprise-sso" className="section section--ruled">
+      <div className="section-intro">
+        <h2 className="section-label">Enterprise SSO</h2>
+        <p className="muted">
+          Let everyone at {ouName} sign in to ACME Travel with your company’s own identity provider. Register an OpenID
+          Connect application in it with the callback URL <code className="mono">{callbackUrl}</code>, add it here, and
+          select it. Employees then choose <strong>Sign in with enterprise SSO</strong> and enter your organization
+          handle.
+        </p>
+      </div>
 
       {isAdding ? (
         <form className="form" onSubmit={addConnection}>
-          {error && <p className="error">{error}</p>}
+          {error && <p className="bad" role="alert">{error}</p>}
           {FIELDS.map((field) => (
-            <label key={field.name}>
+            <label key={field.name} className="field">
               {field.label}
               <input name={field.name} type={field.type ?? 'text'} placeholder={field.placeholder} required />
             </label>
           ))}
           <div className="form-actions">
-            <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary">
+            <button type="submit" className="btn btn-primary">
               Add identity provider
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setIsAdding(false)}>
+              Cancel
             </button>
           </div>
         </form>

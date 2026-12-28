@@ -1,121 +1,83 @@
 'use client'
-import { useState } from 'react'
-import ThunderMark from './ThunderMark'
-import NextLogo from './icons/NextLogo'
+import CopyButton from './CopyButton'
+import Header from './Header'
+import useDarkMode from './useDarkMode'
 
-function MoonIcon() {
+function CopyRow({ value, label }: { value: string; label: string }) {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
+    <div className="copy-row">
+      <code className="code">{value}</code>
+      <CopyButton value={value} label={label} />
+    </div>
   )
 }
 
-function SunIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="5" />
-      <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-      <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-    </svg>
-  )
+interface ConfigNoticeProps {
+  missing: string[]
+  isRedirectFlow: boolean
+  origin: string
 }
 
-export default function ConfigNotice({ missing, isRedirectFlow }: { missing: string[]; isRedirectFlow: boolean }) {
-  const [dark, setDark] = useState(false)
-
-  const toggle = () => {
-    const next = !dark
-    setDark(next)
-    document.documentElement.classList.toggle('dark', next)
-  }
+export default function ConfigNotice({ missing, isRedirectFlow, origin }: ConfigNoticeProps) {
+  const { dark, toggleDark } = useDarkMode()
 
   return (
     <div className="app">
-      <nav className="nav">
-        <span className="nav-logo">
-          <NextLogo size={24} />
-          <span className="wordmark-name">Quickstart</span>
-        </span>
-        <div style={{ flex: 1 }} />
-        <div className="nav-actions">
-          <button className="dark-toggle" onClick={toggle} aria-label={dark ? 'Light mode' : 'Dark mode'}>
-            {dark ? <SunIcon /> : <MoonIcon />}
-          </button>
-        </div>
-      </nav>
+      <Header dark={dark} onToggleTheme={toggleDark} />
 
-      <section className="hero">
-        <div className="hero-inner">
-          <div className="hero-mark">
-            <ThunderMark height={40} />
-          </div>
-
-          <div className="hero-badge config-badge">
-            <span className="hero-badge-line" />
-            <span>Setup required</span>
-            <span className="hero-badge-line" />
-          </div>
-
-          <h1 className="hero-title">Configuration needed</h1>
-
-          <p className="hero-subtitle">
-            This quickstart can&apos;t reach ThunderID yet. Follow the steps
-            below, then restart the dev server.
+      <main className="page">
+        <div className="page-heading">
+          <h1 className="title">Configuration needed</h1>
+          <p className="lead">
+            This quickstart can’t reach ThunderID yet. Follow the steps below, then restart the dev server.
           </p>
+        </div>
 
-          <div className="config-step">
-            <div className="config-step-label">Step 1 &middot; Set environment variables</div>
-
-            <ul className="config-list">
-              {missing.map((key) => (
-                <li key={key} className="config-list-item">{key}</li>
-              ))}
-            </ul>
-
-            <p className="config-hint">
-              Copy <code>.env.example</code> to <code>.env</code>, fill in the
-              values from your ThunderID application, then run <code>npm run dev</code> again.
-            </p>
-          </div>
+        <ol className="steps">
+          <li className="step">
+            <h2 className="section-title">1. Set environment variables</h2>
+            <div className="step-body">
+              <ul className="code">
+                {missing.map((key) => (
+                  <li key={key}>{key}</li>
+                ))}
+              </ul>
+              <p className="muted">
+                Copy <code className="mono">.env.example</code> to <code className="mono">.env</code>, fill in the
+                values from your ThunderID application, then run <code className="mono">npm run dev</code> again.
+              </p>
+            </div>
+          </li>
 
           {isRedirectFlow && (
-            <div className="config-step">
-              <div className="config-step-label">Step 2 &middot; Register redirect URIs</div>
-
-              <div className="config-box">
-                <p className="config-box-body">
-                  Sign-in and sign-out are handled by this app&apos;s server, so
-                  no CORS configuration is needed. In the{' '}
-                  <strong>ThunderID Console</strong>, open this application and go
-                  to <strong>Advanced Settings &rarr; OAuth2 Configuration</strong>,
-                  then add the exact URIs below.
+            <li className="step">
+              <h2 className="section-title">2. Register redirect URIs</h2>
+              <div className="step-body">
+                <p className="muted">
+                  This app’s server handles sign-in and sign-out, so there is no CORS setting to change. In the{' '}
+                  <strong>ThunderID Console</strong>, open this application, go to{' '}
+                  <strong>Advanced Settings &rarr; OAuth2 Configuration</strong>, and add this origin to both fields.
                 </p>
-
-                <div className="config-value-group">
-                  <div>
-                    <div className="config-value-label">Authorized redirect URI</div>
-                    <code className="config-value">http://localhost:3000</code>
-                  </div>
-                  <div>
-                    <div className="config-value-label">Post-Logout Redirect URI</div>
-                    <code className="config-value">http://localhost:3000</code>
-                  </div>
+                <div>
+                  <p className="label">Authorized redirect URI</p>
+                  <CopyRow value={origin} label="authorized redirect URI" />
+                </div>
+                <div>
+                  <p className="label">Post-Logout Redirect URI</p>
+                  <CopyRow value={origin} label="post-logout redirect URI" />
                 </div>
               </div>
-            </div>
+            </li>
           )}
+        </ol>
 
-          <p className="config-docs-note">
-            Need more info? Take a look at the{' '}
-            <a href="https://thunderid.dev/docs/next/getting-started/connect-your-application/nextjs/" target="_blank" rel="noopener noreferrer">
-              Next.js quickstart guide.
-            </a>
-          </p>
-        </div>
-      </section>
+        <p className="muted">
+          Need more info? Take a look at the{' '}
+          <a href="https://thunderid.dev/docs/next/getting-started/connect-your-application/nextjs/" target="_blank" rel="noopener noreferrer">
+            Next.js quickstart guide
+          </a>.
+        </p>
+      </main>
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
+import { headers } from 'next/headers'
 import { thunderid } from '@thunderid/nextjs/server'
+import Footer from './components/Footer'
 import Header from './components/Header'
 import Workspace from './components/Workspace'
 
@@ -20,13 +22,16 @@ async function SessionWorkspace() {
 }
 
 // The session is read per request, so it streams in behind a Suspense boundary of the page's own.
-export default function Home() {
+export default async function Home() {
+  const host = (await headers()).get('host')
+
   return (
     <div className="app">
-      <Header />
+      <Header host={host} />
       <Suspense>
         <SessionWorkspace />
       </Suspense>
+      <Footer />
     </div>
   )
 }

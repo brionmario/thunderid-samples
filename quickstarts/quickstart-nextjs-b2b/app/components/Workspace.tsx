@@ -2,107 +2,68 @@
 
 import { SignInButton, SignedIn, SignedOut, useThunderID } from '@thunderid/nextjs'
 import EnterpriseSso from './EnterpriseSso'
-import ThunderMark from './ThunderMark'
+import JsonBlock from './JsonBlock'
 
 type Claims = Record<string, unknown>
 
-function BuildingIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M3 9h18" /><path d="M9 21V9" />
-    </svg>
-  )
-}
+const CLAIMS = ['ouName', 'ouHandle', 'ouId', 'roles', 'scope']
 
-function AtIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
-    </svg>
-  )
-}
+const AFTER_SIGN_IN = [
+  { title: 'Company', body: 'The company you signed in to, its handle, and the roles you hold there.' },
+  { title: 'Access token', body: 'The organization, roles and scopes issued for that company.' },
+  { title: 'Enterprise SSO', body: 'Your company’s own identity provider, if you are an admin.' },
+]
 
-function ShieldIcon() {
+function SignedOutHome() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  )
-}
-
-function Hero() {
-  return (
-    <div className="hero">
-      <div className="hero-inner">
-        <div className="hero-mark">
-          <ThunderMark height={44} />
-        </div>
-        <div className="hero-badge">
-          <span className="hero-badge-line" />
-          <span>B2B Quickstart</span>
-          <span className="hero-badge-line" />
-        </div>
-        <h1 className="hero-title">Sign in to your company</h1>
-        <p className="hero-subtitle">
-          Every company is an organization in ThunderID. Register yours, plug in its identity provider, and switch
-          between the companies you belong to.
+    <main className="page signed-out">
+      <div className="signed-out-intro">
+        <h1 className="title">You’re signed out.</h1>
+        <p className="lead">
+          Sign in to your company or register a new one, and switch between the companies you belong to.
         </p>
-        <div className="hero-ctas">
-          <SignInButton>
-            {({ signIn, isLoading }) => (
-              <button className="btn-primary" onClick={() => void signIn()} disabled={isLoading}>
-                Sign in or register a company
-              </button>
-            )}
-          </SignInButton>
-        </div>
-        <hr className="hero-divider" />
-        <div className="hero-stats">
-          <div className="stat">
-            <span className="stat-value">Organizations</span>
-            <span className="stat-label">One per company</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">Roles</span>
-            <span className="stat-label">In every token</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">Enterprise SSO</span>
-            <span className="stat-label">Per company</span>
-          </div>
-        </div>
+        <SignInButton>
+          {({ signIn, isLoading }) => (
+            <button type="button" className="btn btn-primary btn--large" onClick={() => void signIn()} disabled={isLoading}>
+              Sign in or register a company
+            </button>
+          )}
+        </SignInButton>
       </div>
-    </div>
+
+      <div className="signed-out-preview">
+        <h2 className="label">After you sign in</h2>
+        <dl className="rows">
+          {AFTER_SIGN_IN.map(({ title, body }) => (
+            <div key={title} className="row">
+              <dt className="row-term">{title}</dt>
+              <dd className="row-body muted">{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </main>
   )
 }
 
 function TokenClaims({ claims }: { claims: Claims }) {
-  const roles: string[] = Array.isArray(claims.roles) ? claims.roles : []
-
   return (
-    <section className="section">
-      <div className="section-label">Access token</div>
-      <p className="section-desc">The organization, roles and scopes ThunderID issued for this company.</p>
-      <dl className="claims">
-        <dt>ouName</dt>
-        <dd>{String(claims.ouName ?? '')}</dd>
-        <dt>ouHandle</dt>
-        <dd>{String(claims.ouHandle ?? '')}</dd>
-        <dt>ouId</dt>
-        <dd>{String(claims.ouId ?? '')}</dd>
-        <dt>roles</dt>
-        <dd>
-          <span className="chips">
-            {roles.length > 0 ? roles.map((role) => <span key={role} className="chip">{role}</span>) : 'none'}
-          </span>
-        </dd>
-        <dt>scope</dt>
-        <dd>{String(claims.scope ?? '')}</dd>
+    <section id="access-token" className="section">
+      <div className="section-intro">
+        <h2 className="section-label">Access token</h2>
+        <p className="muted">The organization, roles and scopes ThunderID issued for this company.</p>
+      </div>
+      <dl className="claims rows">
+        {CLAIMS.map((name) => (
+          <div key={name} className="row">
+            <dt className="row-term">{name}</dt>
+            <dd className="row-body mono">{[claims[name]].flat().join(', ') || 'none'}</dd>
+          </div>
+        ))}
       </dl>
-      <details className="code-box">
+      <details className="claims-json">
         <summary>All claims</summary>
-        <pre>{JSON.stringify(claims, null, 2)}</pre>
+        <JsonBlock value={claims} />
       </details>
     </section>
   )
@@ -111,7 +72,6 @@ function TokenClaims({ claims }: { claims: Claims }) {
 export default function Workspace({ claims }: { claims: Claims | null }) {
   const { currentOrganizationUnit, user } = useThunderID()
   const roles: string[] = Array.isArray(user?.roles) ? user.roles : []
-  const name: string = user?.username ?? 'there'
   // Only an admin holds the org permission that managing the company needs.
   const isAdmin = String(claims?.scope ?? '')
     .split(' ')
@@ -120,61 +80,54 @@ export default function Workspace({ claims }: { claims: Claims | null }) {
   return (
     <>
       <SignedOut>
-        <Hero />
+        <SignedOutHome />
       </SignedOut>
 
       <SignedIn>
-        <main className="home-main">
-          <div className="home-greeting">
-            <div className="avatar">{name.charAt(0)}</div>
-            <div>
-              <h1 className="home-greeting-name">Welcome, {name}.</h1>
-              <div className="home-greeting-meta">
-                {user?.email && <span>{user.email}</span>}
-                {user?.email && <span className="home-dot" />}
-                <span className="home-session-active">
-                  <span className="home-session-dot" />
-                  Signed in to {currentOrganizationUnit?.name}
-                </span>
-              </div>
-            </div>
-          </div>
+        <div className="workspace">
+          <nav className="workspace-nav" aria-label="Workspace">
+            <p className="label">{isAdmin ? 'Admin workspace' : 'Workspace'}</p>
+            <a href="#overview">Overview</a>
+            <a href="#access-token">Access token</a>
+            {isAdmin && <a href="#enterprise-sso">Enterprise SSO</a>}
+          </nav>
 
-          <div className="home-stats">
-            <div className="home-stat">
-              <div className="home-stat-icon"><BuildingIcon /></div>
-              <div>
-                <div className="home-stat-value">{currentOrganizationUnit?.name}</div>
-                <div className="home-stat-label">Company</div>
-              </div>
+          <main className="workspace-main">
+            <div id="overview" className="page-heading">
+              <h1 className="title">Welcome, {user?.username ?? 'there'}.</h1>
+              <p className="lead">
+                Signed in to {currentOrganizationUnit?.name}
+                {user?.email && <> as <span className="mono">{user.email}</span></>}
+              </p>
             </div>
-            <div className="home-stat home-stat--bordered">
-              <div className="home-stat-icon"><AtIcon /></div>
-              <div>
-                <div className="home-stat-value home-stat-value--mono">{currentOrganizationUnit?.handle}</div>
-                <div className="home-stat-label">Handle</div>
-              </div>
-            </div>
-            <div className="home-stat home-stat--bordered">
-              <div className="home-stat-icon"><ShieldIcon /></div>
-              <div>
-                <div className="home-stat-value">{roles.length > 0 ? roles.join(', ') : 'None'}</div>
-                <div className="home-stat-label">Your roles</div>
-              </div>
-            </div>
-          </div>
 
-          {claims && <TokenClaims claims={claims} />}
+            <dl className="stats">
+              <div className="stat">
+                <dt className="label">Company</dt>
+                <dd>{currentOrganizationUnit?.name}</dd>
+              </div>
+              <div className="stat">
+                <dt className="label">Handle</dt>
+                <dd>{currentOrganizationUnit?.handle}</dd>
+              </div>
+              <div className="stat">
+                <dt className="label">Your roles</dt>
+                <dd>{roles.length > 0 ? roles.join(', ') : 'None'}</dd>
+              </div>
+            </dl>
 
-          {isAdmin && currentOrganizationUnit && (
-            <EnterpriseSso
-              key={currentOrganizationUnit.id}
-              flowId={process.env.NEXT_PUBLIC_THUNDERID_SIGN_IN_FLOW_ID ?? ''}
-              ouId={currentOrganizationUnit.id}
-              ouName={currentOrganizationUnit.name}
-            />
-          )}
-        </main>
+            {claims && <TokenClaims claims={claims} />}
+
+            {isAdmin && currentOrganizationUnit && (
+              <EnterpriseSso
+                key={currentOrganizationUnit.id}
+                flowId={process.env.NEXT_PUBLIC_THUNDERID_SIGN_IN_FLOW_ID ?? ''}
+                ouId={currentOrganizationUnit.id}
+                ouName={currentOrganizationUnit.name}
+              />
+            )}
+          </main>
+        </div>
       </SignedIn>
     </>
   )

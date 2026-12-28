@@ -28,7 +28,6 @@ struct ThunderIDB2CApp: App {
         WindowGroup {
             RootView()
                 .thunderIDProvider(config: config)
-                .tint(Color(red: 0.212, green: 0.533, blue: 1.0))
         }
     }
 }

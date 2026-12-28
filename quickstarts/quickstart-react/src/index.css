@@ -1,9 +1,70 @@
+/* ─── ACME design tokens ────────────────────────────────────────── */
+:root {
+  --bg: #ffffff;
+  --ink: #111113;
+  --muted: #63636b;
+  --line: #e3e3e6;
+  --edge: #85858e;
+  --link: #2f5bff;
+  --soft: #f6f6f7;
+  --ok: #0a7a4b;
+  --bad: #c22a1f;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #0f0f11;
+  --ink: #f4f4f5;
+  --muted: #a0a0a8;
+  --line: #2a2a2e;
+  --edge: #7c7c86;
+  --link: #8aa4ff;
+  --soft: #1a1a1d;
+  --ok: #5fd39a;
+  --bad: #ff8a80;
+  color-scheme: dark;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+/* The ThunderID SDK sets its theme as CSS variables on <html>. Setting them again on
+   <body> gives its components, including the menus it renders outside the app root,
+   the ACME colors. */
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --thunderid-color-primary-main: var(--ink);
+  --thunderid-color-primary-contrastText: var(--bg);
+  --thunderid-color-background-surface: var(--bg);
+  --thunderid-color-text-primary: var(--ink);
+  --thunderid-color-text-secondary: var(--muted);
+  --thunderid-color-border: var(--line);
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+a {
+  color: var(--link);
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* The SDK gives each avatar a color of its own, derived from the user's name. */
+body .thunderid-avatar {
+  background: var(--ink);
+  color: var(--bg);
+  text-shadow: none;
 }

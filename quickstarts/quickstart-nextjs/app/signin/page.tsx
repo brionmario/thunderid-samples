@@ -1,30 +1,28 @@
 'use client'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { SignedIn, SignedOut, SignIn } from '@thunderid/nextjs'
-import Nav from '../components/Nav'
+import AlreadySignedIn from '../components/AlreadySignedIn'
 
 export default function SignInPage() {
   const router = useRouter()
 
   return (
-    <div className="app">
-      <Nav />
-
+    <>
       <SignedIn>
-        <main className="auth-main">
-          <div className="auth-card">
-            <p className="auth-subtitle">You&apos;re already signed in.</p>
-            <Link href="/" className="btn-primary">Go home</Link>
-          </div>
-        </main>
+        <AlreadySignedIn />
       </SignedIn>
 
       <SignedOut>
-        <main className="auth-main">
-          <SignIn onSuccess={() => router.push('/')} />
+        <main className="page signed-out">
+          <div className="signed-out-intro">
+            <h1 className="title">Welcome back.</h1>
+            <p className="lead">Sign in to see your profile, your session, and the tokens behind them.</p>
+          </div>
+          <div className="auth-form">
+            <SignIn onSuccess={() => router.push('/')} />
+          </div>
         </main>
       </SignedOut>
-    </div>
+    </>
   )
 }

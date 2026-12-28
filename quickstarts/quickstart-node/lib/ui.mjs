@@ -1,89 +1,54 @@
-import boxen from 'boxen';
 import pc from 'picocolors';
 
-const BRAND = '#3688FF';
-const ORANGE = '#e88b3a';
+const WIDTH = 64;
+const GUIDE_URL = 'https://thunderid.dev/docs/next/getting-started/connect-your-application/node/';
 
-function indent(text) {
-  return text
-    .split('\n')
-    .map((line) => `  ${line}`)
-    .join('\n');
-}
+const print = (text = '') => console.log(text ? `  ${text}` : '');
+const rule = () => print(pc.dim('─'.repeat(WIDTH)));
 
-function badge(label, colorFn) {
-  const line = pc.dim('──────');
-  return `${line} ${pc.bold(colorFn(label.toUpperCase()))} ${line}`;
-}
-
-function box(content, {title, borderColor}) {
-  return boxen(content, {
-    title,
-    titleAlignment: 'left',
-    padding: {top: 0, bottom: 0, left: 1, right: 1},
-    borderStyle: 'round',
-    borderColor,
-  });
-}
+// A label on the left and its value beside it, like the rows of the web quickstarts.
+const row = (label, value) => print(`${pc.dim(label.padEnd(12))}${value}`);
 
 export function printIntro() {
-  console.log();
-  console.log(indent(pc.bold('ThunderID Node Service Quickstart')));
-  console.log(indent(pc.dim('Service-to-service auth via OAuth 2.0 client_credentials')));
-  console.log();
+  print();
+  print(`${pc.inverse(pc.bold(' A '))}  ${pc.bold('ACME Inventory')}  ${pc.dim('Node.js service')}`);
+  print();
+  print('A service that signs in as itself, with no user and no browser.');
+  print();
 }
 
 export function printConfigNeeded(missingEnvVars) {
-  console.log(indent(badge('Setup required', pc.yellow)));
-  console.log();
-  console.log(indent(pc.bold('Configuration needed')));
-  console.log(
-    indent(
-      pc.dim(
-        "This quickstart can't reach ThunderID yet. Set the following environment variable(s), then run again.",
-      ),
-    ),
-  );
-  console.log();
-  console.log(indent(box(missingEnvVars.map((key) => pc.red(key)).join('\n'), {borderColor: ORANGE})));
-  console.log();
-  console.log(
-    indent(
-      pc.dim('Copy ') +
-        pc.cyan('.env.example') +
-        pc.dim(' to ') +
-        pc.cyan('.env') +
-        pc.dim(', fill in the client credentials for your application, then run ') +
-        pc.cyan('npm start') +
-        pc.dim(' again.'),
-    ),
-  );
-  console.log();
-  console.log(
-    indent(
-      pc.dim('Need more info? Take a look at the Node quickstart guide: ') +
-        pc.cyan('https://thunderid.dev/docs/next/getting-started/connect-your-application/node/'),
-    ),
-  );
-  console.log();
+  print(pc.bold('Two steps to finish the setup.'));
+  print();
+  print(pc.dim('Not set yet'));
+  rule();
+  missingEnvVars.forEach((key) => print(pc.red(key)));
+  rule();
+  print();
+  print(`${pc.bold('1')}  Copy ${pc.bold('.env.example')} to ${pc.bold('.env')} and fill in your application's credentials.`);
+  print(`${pc.bold('2')}  Run ${pc.bold('npm start')} again.`);
+  print();
+  row('Setup guide', pc.underline(GUIDE_URL));
+  print();
 }
 
 export function printAuthenticated({baseUrl, clientId, scope}) {
-  console.log(indent(`${pc.bgGreen(pc.black(' ● AUTHENTICATED '))} ${pc.dim('client_credentials grant')}`));
-  console.log();
-  console.log(indent(`${pc.dim('BASE URL')}   ${baseUrl}`));
-  console.log(indent(`${pc.dim('CLIENT ID')}  ${clientId}`));
-  console.log(indent(`${pc.dim('SCOPE')}      ${scope || pc.dim('(none requested)')}`));
-  console.log();
+  print(`${pc.green('●')} ${pc.bold('AUTHENTICATED')}  ${pc.dim('client_credentials grant')}`);
+  rule();
+  row('base URL', baseUrl);
+  row('client ID', clientId);
+  row('scope', scope || pc.dim('none requested'));
+  print();
 }
 
 export function printInventory(rows) {
-  const lines = rows.map(({sku, name, stock, error}) => {
-    const label = pc.bold(sku.padEnd(9));
-    if (error) return `${label} ${pc.red(error)}`;
-    const stockText = stock > 0 ? pc.green(`${stock} in stock`) : pc.yellow('out of stock');
-    return `${label} ${name.padEnd(20)} ${stockText}`;
+  print(pc.dim('Inventory'));
+  rule();
+  rows.forEach(({sku, name, stock, error}) => {
+    const label = pc.bold(sku.padEnd(12));
+    if (error) return print(`${label}${pc.red(error)}`);
+    return print(`${label}${name.padEnd(28)}${stock > 0 ? pc.green(`${stock} in stock`) : pc.yellow('out of stock')}`);
   });
-  console.log(indent(box(lines.join('\n'), {title: 'Inventory', borderColor: BRAND})));
-  console.log();
+  rule();
+  print();
 }

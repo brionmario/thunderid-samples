@@ -4,7 +4,7 @@ import { thunderid } from '@thunderid/nextjs/server'
 
 /**
  * Fetch the raw access token JWT for the current session.
- * Tokens are kept server-side — this Server Action is the only way a
+ * Tokens are kept server-side: this Server Action is the only way a
  * client component can retrieve them without exposing the session cookie.
  */
 export async function fetchAccessToken(): Promise<string | undefined> {

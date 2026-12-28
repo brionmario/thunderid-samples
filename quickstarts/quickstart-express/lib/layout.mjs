@@ -1,96 +1,95 @@
+import {esc, escAttr} from './components.mjs';
 import {expressLogo} from './expressLogo.mjs';
 
-export function esc(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+const SETUP_GUIDE_URL = 'https://thunderid.dev/docs/next/getting-started/connect-your-application/express/';
 
-/** Safe for embedding inside a double-quoted HTML attribute. */
-export function escAttr(value) {
-  return esc(value).replace(/"/g, '&quot;');
-}
-
-const MOON_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
-const SUN_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
-const CHEVRON_LEFT_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
-const KEY_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>`;
-const SIGN_OUT_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
-export const COPY_ICON = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const MOON_ICON = `<svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
+const SUN_ICON = `<svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 
 function userMenu(user) {
-  const displayName = user?.name || [user?.given_name, user?.family_name].filter(Boolean).join(' ') || user?.username || user?.email || 'Account';
-  const initial = displayName.charAt(0).toUpperCase();
+  const fullName = [user?.given_name, user?.family_name].filter(Boolean).join(' ');
+  const displayName = fullName || user?.name || user?.username || user?.email || 'Account';
+  const initials = displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+  const avatar = `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
 
   return `<details class="user-menu">
-    <summary class="user-menu-trigger">
-      <span class="user-avatar-sm">${esc(initial)}</span>
-      <span class="user-menu-name">${esc(displayName)}</span>
-    </summary>
+    <summary class="user-menu-trigger" aria-label="User menu">${avatar}</summary>
     <div class="user-menu-list">
       <div class="user-menu-header">
-        <span class="user-avatar-lg">${esc(initial)}</span>
-        <span class="user-menu-header-name">${esc(displayName)}</span>
+        ${avatar}
+        <div class="user-menu-header-text">
+          <div class="user-menu-header-name">${esc(displayName)}</div>
+          ${user?.email ? `<div class="user-menu-header-email">${esc(user.email)}</div>` : ''}
+        </div>
       </div>
-      <a class="user-menu-item" href="/token">${KEY_ICON}Token debug</a>
-      <a class="user-menu-item" href="/logout">${SIGN_OUT_ICON}Sign out</a>
+      <a class="user-menu-item" href="/token">Inspect access token</a>
+      <a class="user-menu-item" href="/logout">Sign out</a>
     </div>
   </details>`;
 }
 
-function nav({signedIn, showBack, user}) {
-  const authAction = signedIn ? userMenu(user) : `<a class="btn-primary" href="/login">Sign in</a>`;
+function header({signedIn, currentPath, user}) {
+  const link = (href, label) =>
+    `<a href="${href}"${currentPath === href ? ' aria-current="page"' : ''}>${label}</a>`;
 
-  return `<nav class="nav">
-    <a href="/" class="nav-logo">${expressLogo(24)}<span class="wordmark-name">Quickstart</span></a>
-    <div style="flex:1"></div>
-    <div class="nav-actions">
-      ${showBack ? `<a href="/" class="nav-back-btn">${CHEVRON_LEFT_ICON}Home</a>` : ''}
-      <button class="dark-toggle" aria-label="Toggle theme" onclick="
-        document.documentElement.classList.toggle('dark');
-        localStorage.setItem('thunderid-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-      "><span class="icon-moon">${MOON_ICON}</span><span class="icon-sun">${SUN_ICON}</span></button>
-      ${authAction}
+  return `<header class="header">
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">A</span>ACME Quickstart</a>
+    ${
+      signedIn
+        ? `<nav class="header-nav" aria-label="Main">${link('/', 'Home')}${link('/token', 'Token debug')}</nav>`
+        : '<span class="mono muted">localhost:3000</span>'
+    }
+    <div class="header-actions">
+      <button type="button" class="control control--icon" id="theme-toggle" aria-label="Switch theme">${MOON_ICON}${SUN_ICON}</button>
+      ${signedIn ? userMenu(user) : ''}
     </div>
-  </nav>`;
+  </header>`;
 }
 
-/**
- * Wraps page content in the shared ThunderID quickstart shell. Uses the same
- * nav/hero/button classnames and design tokens as the React and Next.js
- * quickstarts so the sample apps read as one family.
- */
-export function layout({title, body, signedIn = false, showBack = false, user = null}) {
+function footer({baseUrl, clientId}) {
+  return `<footer class="footer">
+    <span class="footer-tech">${expressLogo(18)}Express</span>
+    <span>base URL <span class="footer-value">${esc(baseUrl)}</span></span>
+    <span>client ID <span class="footer-value">${esc(clientId)}</span></span>
+    <a href="${escAttr(SETUP_GUIDE_URL)}" target="_blank" rel="noopener noreferrer">Setup guide</a>
+  </footer>`;
+}
+
+/** Wraps page content in the shared header and footer. Without a `config`, the footer is left out. */
+export function layout({title, body, config = null, signedIn = false, currentPath = null, user = null}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · ThunderID Express Quickstart</title>
-<link rel="stylesheet" href="/styles.css">
+<title>${esc(title)} · ACME Quickstart</title>
 <script>
-  if (localStorage.getItem('thunderid-theme') === 'dark') document.documentElement.classList.add('dark');
+  // Runs before the first paint, so the page never flashes the wrong theme.
+  (function () {
+    var theme;
+    try { theme = localStorage.getItem('acme-theme'); } catch {}
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
 </head>
 <body>
 <div class="app">
-  ${nav({signedIn, showBack, user})}
+  ${header({signedIn, currentPath, user})}
   ${body}
+  ${config ? footer(config) : ''}
 </div>
-<script>
-  function copyCodeBlock(btn) {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(btn.getAttribute('data-copy') || '').then(function () {
-      var label = btn.querySelector('.copy-btn-label');
-      if (!label) return;
-      var original = label.textContent;
-      label.textContent = 'Copied!';
-      setTimeout(function () { label.textContent = original; }, 1500);
-    });
-  }
-</script>
 </body>
 </html>`;
 }

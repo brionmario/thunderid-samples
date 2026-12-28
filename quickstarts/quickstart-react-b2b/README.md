@@ -85,7 +85,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ### A company with its own accounts
 
-1. Choose **Sign in**, then **Register your company** on the ThunderID sign-in page.
+1. Choose **Sign in or register a company**, then **Register your company** on the ThunderID sign-in page.
 2. Choose **My account belongs to this company**. Enter a username, an email and a password, then `Northstar Labs` as the company name and `northstar` as its handle.
 3. You land in the app, signed in to Northstar Labs. The access token names it in `ouId`, `ouHandle` and `ouName`, lists `React B2B Admin` in `roles`, and carries `org` in `scope`.
 
@@ -94,7 +94,7 @@ Open [http://localhost:5173](http://localhost:5173).
 1. Register an OpenID Connect application in your identity provider, with the callback URL the app shows, `https://localhost:8090/gate/callback`.
 2. In the app's **Enterprise SSO** section, choose **Create a connection** and enter the application's client ID, client secret and endpoints.
 3. Select the new connection and choose **Save changes**.
-4. Sign out, choose **Sign in**, then **Sign in with enterprise SSO**, and enter `northstar`. ThunderID sends you to the company's identity provider. A first-time employee joins the company as a `React B2B Member`.
+4. Sign out, choose **Sign in or register a company**, then **Sign in with enterprise SSO**, and enter `northstar`. ThunderID sends you to the company's identity provider. A first-time employee joins the company as a `React B2B Member`.
 
 The setting applies to Northstar Labs only. Another company sees its own value, or none.
 
@@ -105,7 +105,7 @@ Until the sample has a flow that invites an existing account into another compan
 1. Register a second company, such as `Initech` with the handle `initech`, so there are two to switch between.
 2. In the Control Plane console, `https://localhost:8095/console`, open **Users** and choose **Add user**. Select the user type **React B2B User**, which places the account in the Default organization unit. Enter a username, such as `react-consultant`, an email and a password, then choose **Create user**.
 3. Open the account and select the **Affiliations** tab. Choose **Default and chosen organization units**, keep **All child organization units**, and choose **Save**. The account now belongs to every company beneath the Default organization unit, including the ones that sign up later.
-4. Sign out of the app, choose **Sign in**, and sign in with the account. ThunderID asks which company to sign in to. Pick **northstar**.
+4. Sign out of the app, choose **Sign in or register a company**, and sign in with the account. ThunderID asks which company to sign in to. Pick **northstar**.
 5. Open the organization menu in the header and pick **Initech**. The page switches to Initech without leaving the app or asking for the password.
 
 The account holds no role in these companies, so the token's `roles` is empty and the Enterprise SSO section does not show.

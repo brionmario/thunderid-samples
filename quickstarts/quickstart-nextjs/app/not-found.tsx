@@ -2,12 +2,12 @@ import Link from 'next/link'
 
 export default function NotFound() {
   return (
-    <div className="app">
-      <main style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '1rem', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 600 }}>Page not found</h2>
-        <p style={{ color: 'var(--color-muted, #888)' }}>The page you&apos;re looking for doesn&apos;t exist.</p>
-        <Link href="/" style={{ color: 'var(--color-accent, #0070f3)', textDecoration: 'none' }}>Return home</Link>
-      </main>
-    </div>
+    <main className="page signed-out">
+      <div className="signed-out-intro">
+        <h1 className="title">Page not found</h1>
+        <p className="lead">The page you’re looking for doesn’t exist.</p>
+        <Link href="/" className="btn btn-primary btn--large">Return home</Link>
+      </div>
+    </main>
   )
 }

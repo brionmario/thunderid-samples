@@ -1,6 +1,7 @@
 import { deepMerge, getUsersMe, getUsersMeMeta, updateMeProfile } from '@thunderid/browser'
+import { escapeHtml, renderAvatar } from '../utils.js'
 
-const ICON_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`
+const ICON_PENCIL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`
 
 // Attributes that are always read-only regardless of schema mutability
 const ALWAYS_READONLY_KEYS = [
@@ -14,16 +15,6 @@ const ALWAYS_READONLY_KEYS = [
   'userName',
   'user_name',
 ]
-
-export function escapeHtml(str) {
-  if (str == null) return ''
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
 
 function formatLabel(key) {
   return key
@@ -45,35 +36,6 @@ function isFieldEditable(key, schemaEntry) {
   return true
 }
 
-function getAvatarUrl(user) {
-  return user?.profile || user?.profileUrl || user?.picture || user?.URL || null
-}
-
-// Deterministic gradient background derived from a name, matching `@thunderid/react`'s
-// `Avatar` `background="random"` (default) behavior — same hash and HSL formula, so a
-// given user gets the same avatar color here as they would in the React/Vue quickstarts.
-function generateAvatarBackground(name) {
-  const hash = name.split('').reduce((acc, char) => ((acc << 5) - acc + char.charCodeAt(0)) & 0xffffffff, 0)
-  const seed = Math.abs(hash)
-  const hue1 = seed % 360
-  const hue2 = (hue1 + 60 + (seed % 120)) % 360
-  const saturation = 70 + (seed % 20)
-  const lightness1 = 55 + (seed % 15)
-  const lightness2 = 60 + (seed % 15)
-  const angle = 45 + (seed % 91)
-  return `linear-gradient(${angle}deg, hsl(${hue1}, ${saturation}%, ${lightness1}%), hsl(${hue2}, ${saturation}%, ${lightness2}%))`
-}
-
-function getInitials(user) {
-  const given = user?.given_name || ''
-  const family = user?.family_name || ''
-  if (given && family) return (given[0] + family[0]).toUpperCase()
-  const name = user?.name || user?.username || user?.email || '?'
-  const parts = name.trim().split(/\s+/)
-  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-  return name.slice(0, 2).toUpperCase()
-}
-
 // `getDisplayName`: first + last name, falling back to
 // username, email, then the `name` attribute.
 function getDisplayName(user, attributes) {
@@ -81,18 +43,6 @@ function getDisplayName(user, attributes) {
   const family = attributes?.family_name || user?.family_name
   if (given && family) return `${given} ${family}`
   return user?.username || user?.email || attributes?.name || 'User'
-}
-
-function renderAvatarInner(user, displayName) {
-  const avatarUrl = getAvatarUrl(user)
-  if (avatarUrl) {
-    return { className: '', html: `<img src="${escapeHtml(avatarUrl)}" alt="" />` }
-  }
-  return {
-    className: 'has-gradient',
-    html: escapeHtml(getInitials(user)),
-    style: `background:${generateAvatarBackground(displayName || 'User')}`,
-  }
 }
 
 export function createFetcher(auth) {
@@ -136,20 +86,19 @@ function renderFieldRow(key, schemaEntry, value) {
 
   return `
     <div class="profile-field-row" data-field="${escapeHtml(key)}">
-      <div class="profile-field-row-label">${escapeHtml(label)}</div>
+      <div class="profile-field-row-label label">${escapeHtml(label)}</div>
       <div class="profile-field-row-display">
-        <span class="profile-field-row-value${!hasValue ? ' placeholder' : ''}">${displayValue}</span>
-        ${editable ? `<button type="button" class="profile-field-edit-btn" data-action="edit" aria-label="Edit ${escapeHtml(label)}">${ICON_PENCIL}</button>` : ''}
+        <span class="profile-field-row-value${!hasValue ? ' muted' : ''}">${displayValue}</span>
+        ${editable ? `<button type="button" class="control control--icon profile-field-edit-btn" data-action="edit" aria-label="Edit ${escapeHtml(label)}">${ICON_PENCIL}</button>` : ''}
       </div>
     </div>`
 }
 
-// Renders the "Personal info" section: avatar/name summary plus the schema-driven,
-// per-field editable rows. Used by the account page's Personal info tab.
+// Renders the account page's "Personal info" section: the avatar and name, then one editable row
+// per attribute in the schema.
 export function renderProfileFields(user, { schema = {}, profile } = {}) {
   const attributes = profile?.attributes || {}
   const displayName = getDisplayName(user, attributes)
-  const avatar = renderAvatarInner(user, displayName)
   const email = escapeHtml(user?.email || user?.username || '')
 
   // `schema` may be `null` (the meta fetch failed) — a default parameter only covers
@@ -160,13 +109,11 @@ export function renderProfileFields(user, { schema = {}, profile } = {}) {
 
   return `
     <div class="profile-summary">
-      <div class="profile-summary-avatar ${avatar.className}" style="${avatar.style || ''}">${avatar.html}</div>
-      <div>
-        <div class="profile-summary-name">${escapeHtml(displayName)}</div>
-        ${email ? `<div class="profile-summary-subtitle">${email}</div>` : ''}
-      </div>
+      ${renderAvatar(user, 'avatar--large')}
+      <div class="profile-summary-name">${escapeHtml(displayName)}</div>
+      ${email ? `<div class="muted">${email}</div>` : ''}
     </div>
-    <div class="profile-error" id="profile-error" hidden></div>
+    <div class="profile-error bad" id="profile-error" role="alert" hidden></div>
     <div class="profile-field-list" id="profile-field-list">${rows}</div>`
 }
 
@@ -212,13 +159,8 @@ export function attachProfileFieldHandlers({ user, auth, schema, profile, onSave
     const mergedUser = { ...user, ...currentAttributes }
     const displayName = getDisplayName(mergedUser, currentAttributes)
 
-    const avatarEl = document.querySelector('.profile-summary-avatar')
-    if (avatarEl) {
-      const avatar = renderAvatarInner(mergedUser, displayName)
-      avatarEl.className = `profile-summary-avatar ${avatar.className}`
-      avatarEl.setAttribute('style', avatar.style || '')
-      avatarEl.innerHTML = avatar.html
-    }
+    const avatarEl = document.querySelector('.profile-summary .avatar')
+    if (avatarEl) avatarEl.outerHTML = renderAvatar(mergedUser, 'avatar--large')
 
     const nameEl = document.querySelector('.profile-summary-name')
     if (nameEl) nameEl.textContent = displayName
@@ -241,10 +183,10 @@ export function attachProfileFieldHandlers({ user, auth, schema, profile, onSave
     const currentValue = currentAttributes[key] ?? ''
 
     display.innerHTML = `
-      <input type="text" class="profile-field-row-input" value="${escapeHtml(currentValue)}" />
+      <input type="text" class="input profile-field-row-input" aria-label="${escapeHtml(fieldLabel(key, schemaEntry))}" value="${escapeHtml(currentValue)}" />
       <div class="profile-field-row-actions">
-        <button type="button" class="profile-field-btn profile-field-btn--save" data-action="save">Save</button>
-        <button type="button" class="profile-field-btn profile-field-btn--cancel" data-action="cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn--small" data-action="save">Save</button>
+        <button type="button" class="btn btn-secondary btn--small" data-action="cancel">Cancel</button>
       </div>`
 
     const input = display.querySelector('input')

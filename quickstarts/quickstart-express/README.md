@@ -2,9 +2,9 @@
 
 # ThunderID Express Quickstart
 
-An Express API protected by ThunderID access tokens, using the [ThunderID Express SDK](https://www.npmjs.com/package/@thunderid/express) (`@thunderid/express`). It is a resource server, so there is no sign-in button: [http://localhost:3000](http://localhost:3000) serves API documentation with endpoints, curl examples, and a downloadable Postman collection.
+An Express API protected by ThunderID access tokens, using the [ThunderID Express SDK](https://www.npmjs.com/package/@thunderid/express) (`@thunderid/express`). It is a resource server: [http://localhost:3000](http://localhost:3000) serves API documentation with endpoints, curl examples, and a downloadable Postman collection.
 
-Protected routes check the `Authorization: Bearer <token>` header against ThunderID's OIDC `/oauth2/userinfo` endpoint, the same check any OAuth 2.0 resource server performs. A `/login` and `/token` helper is included only to give you a quick way to get a demo access token.
+Protected routes check the `Authorization: Bearer <token>` header against ThunderID's OIDC `/oauth2/userinfo` endpoint, the same check any OAuth 2.0 resource server performs. A `/login` and `/token` helper sits behind the sign-in button only to give you a quick way to get a demo access token.
 
 ## Prerequisites
 
